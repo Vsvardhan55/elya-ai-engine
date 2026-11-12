@@ -1,0 +1,10 @@
+{
+  "name": "ELYA AI - Intelligent Assistant & Local LLM Platform",
+  "description": "Advanced personal AI assistant combining conversational intelligence, local Ollama models, voice interaction, document analysis, and desktop support.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
