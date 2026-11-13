@@ -129,6 +129,20 @@ export const api = {
     return res.message;
   },
 
+  async saveMessageFeedback(messageId: string, feedback: 'like' | 'dislike'): Promise<Message> {
+    const res = await request<{ message: Message }>(`/api/messages/${messageId}/feedback`, {
+      method: 'PATCH',
+      body: JSON.stringify({ feedback }),
+    });
+    return res.message;
+  },
+
+  async truncateMessagesAfter(conversationId: string, messageId: string): Promise<void> {
+    await request(`/api/conversations/${conversationId}/messages-after/${messageId}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Stream Chat SSE
   async streamChat(
     payload: {
@@ -148,7 +162,8 @@ export const api = {
       inferenceTimeMs?: number;
     }) => void,
     onError: (err: Error) => void,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    onNotice?: (notice: string) => void
   ) {
     const token = getAuthToken();
     const headers: Record<string, string> = {
@@ -171,40 +186,62 @@ export const api = {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let doneCalled = false;
+
+      const handleEventBlock = (block: string) => {
+        for (const rawLine of block.split('\n')) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const dataStr = line.slice(5).trim();
+          if (!dataStr) continue;
+          try {
+            const data = JSON.parse(dataStr);
+            if (data.error) {
+              onError(new Error(data.error));
+              doneCalled = true;
+              return;
+            }
+            if (data.notice && onNotice) {
+              onNotice(data.notice);
+            }
+            if (data.text) {
+              onChunk(data.text);
+            }
+            if (data.done && !doneCalled) {
+              doneCalled = true;
+              onDone({
+                model: data.model,
+                tokensCount: data.tokensCount,
+                tokensPerSecond: data.tokensPerSecond,
+                inferenceTimeMs: data.inferenceTimeMs,
+              });
+            }
+          } catch {
+            // Ignore partial JSON parsing errors
+          }
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n\n');
-        buffer = lines.pop() || '';
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() || '';
 
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const dataStr = line.replace('data: ', '').trim();
-            if (!dataStr) continue;
-            try {
-              const data = JSON.parse(dataStr);
-              if (data.notice) {
-                onChunk(data.notice);
-              }
-              if (data.text) {
-                onChunk(data.text);
-              }
-              if (data.done) {
-                onDone({
-                  model: data.model,
-                  tokensCount: data.tokensCount,
-                  tokensPerSecond: data.tokensPerSecond,
-                  inferenceTimeMs: data.inferenceTimeMs,
-                });
-              }
-            } catch {
-              // Ignore partial JSON parsing errors
-            }
-          }
+        for (const block of blocks) {
+          handleEventBlock(block);
         }
+      }
+
+      const trailing = (buffer + decoder.decode()).trim();
+      if (trailing) {
+        handleEventBlock(trailing);
+      }
+
+      if (!doneCalled) {
+        onDone({});
       }
     } catch (err: unknown) {
       if ((err as Error)?.name === 'AbortError') {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   User,
   Conversation,
@@ -8,7 +8,7 @@ import {
   DocumentItem,
   AssistantMode,
 } from './types';
-import { api, getAuthToken, clearAuthToken } from './services/api';
+import { api, clearAuthToken } from './services/api';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
@@ -46,7 +46,9 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // UI & Modals State
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
   const [isDocumentsModalOpen, setIsDocumentsModalOpen] = useState<boolean>(false);
   const [isMemoryModalOpen, setIsMemoryModalOpen] = useState<boolean>(false);
@@ -58,7 +60,6 @@ export default function App() {
   useEffect(() => {
     async function initApp() {
       try {
-        // Fetch User (or default demo user)
         const currentUser = await api.getCurrentUser().catch(() => null);
         if (currentUser) {
           setUser(currentUser);
@@ -66,23 +67,26 @@ export default function App() {
           if (currentUser.temperature !== undefined) setTemperature(currentUser.temperature);
         }
 
-        // Fetch Conversations
         const convList = await api.getConversations().catch(() => []);
         setConversations(convList);
         if (convList.length > 0) {
           setActiveConversationId(convList[0].id);
-          const fullConv = await api.getConversation(convList[0].id);
-          setMessages(fullConv.messages);
-          if (fullConv.conversation.mode) setActiveMode(fullConv.conversation.mode);
+          const fullConv = await api.getConversation(convList[0].id).catch(() => null);
+          if (fullConv) {
+            setMessages(fullConv.messages);
+            if (fullConv.conversation.mode) setActiveMode(fullConv.conversation.mode);
+          }
         }
 
-        // Fetch Models & Ollama Status
-        const modelsRes = await api.getModels().catch(() => ({ models: [], ollamaOnline: false, ollamaHost: 'http://127.0.0.1:11434' }));
+        const modelsRes = await api.getModels().catch(() => ({
+          models: [],
+          ollamaOnline: false,
+          ollamaHost: 'http://127.0.0.1:11434',
+        }));
         setModels(modelsRes.models);
         setOllamaOnline(modelsRes.ollamaOnline);
         setOllamaHost(modelsRes.ollamaHost);
 
-        // Fetch Memories & Documents
         const mems = await api.getMemories().catch(() => []);
         setMemories(mems);
 
@@ -96,39 +100,32 @@ export default function App() {
     initApp();
   }, []);
 
-  // Keyboard Shortcuts (Cmd+K for New Chat, Cmd+Shift+E for Voice)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        handleNewChat();
-      }
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
-        e.preventDefault();
-        setIsVoiceModalOpen(prev => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Handle switching active conversation
-  const handleSelectConversation = async (id: string) => {
-    if (isStreaming) handleStopGeneration();
-    setActiveConversationId(id);
-    try {
-      const data = await api.getConversation(id);
-      setMessages(data.messages);
-      if (data.conversation.mode) setActiveMode(data.conversation.mode);
-      if (data.conversation.model) setActiveModel(data.conversation.model);
-    } catch (err) {
-      console.error('Failed loading conversation:', err);
+  // Stop Generation
+  const handleStopGeneration = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
     }
-  };
+    setIsStreaming(false);
+    setStreamingContent(prevContent => {
+      if (prevContent.trim() && activeConversationId) {
+        api
+          .saveMessage({
+            conversationId: activeConversationId,
+            role: 'assistant',
+            content: prevContent + ' [Generation stopped by user]',
+          })
+          .then(msg => {
+            setMessages(prev => [...prev, msg]);
+          })
+          .catch(() => {});
+      }
+      return '';
+    });
+  }, [activeConversationId]);
 
   // Handle creating new chat session
-  const handleNewChat = async () => {
+  const handleNewChat = useCallback(async () => {
     if (isStreaming) handleStopGeneration();
     try {
       const newConv = await api.createConversation({
@@ -143,9 +140,43 @@ export default function App() {
     } catch (err) {
       console.error('Failed creating conversation:', err);
     }
+  }, [isStreaming, handleStopGeneration, activeModel, activeMode]);
+
+  // Keyboard Shortcuts (Cmd+K for New Chat, Cmd+Shift+E for Voice)
+  const newChatRef = useRef(handleNewChat);
+  useEffect(() => {
+    newChatRef.current = handleNewChat;
+  }, [handleNewChat]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        newChatRef.current();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setIsVoiceModalOpen(prev => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleSelectConversation = async (id: string) => {
+    if (isStreaming) handleStopGeneration();
+    setActiveConversationId(id);
+    try {
+      const data = await api.getConversation(id);
+      setMessages(data.messages);
+      if (data.conversation.mode) setActiveMode(data.conversation.mode);
+      if (data.conversation.model) setActiveModel(data.conversation.model);
+    } catch (err) {
+      console.error('Failed loading conversation:', err);
+    }
   };
 
-  // Handle deleting conversation
   const handleDeleteConversation = async (id: string) => {
     try {
       await api.deleteConversation(id);
@@ -165,7 +196,6 @@ export default function App() {
     }
   };
 
-  // Handle renaming conversation
   const handleRenameConversation = async (id: string, newTitle: string) => {
     try {
       const updated = await api.updateConversation(id, { title: newTitle });
@@ -175,23 +205,29 @@ export default function App() {
     }
   };
 
-  // Handle clearing all conversations
   const handleClearAllConversations = async () => {
-    if (confirm('Are you sure you want to clear all conversation history?')) {
-      try {
-        await api.clearAllConversations();
-        setConversations([]);
-        setActiveConversationId(null);
-        setMessages([]);
-      } catch (err) {
-        console.error('Failed clearing history:', err);
-      }
+    try {
+      await api.clearAllConversations();
+      setConversations([]);
+      setActiveConversationId(null);
+      setMessages([]);
+    } catch (err) {
+      console.error('Failed clearing history:', err);
     }
   };
 
-  // Handle exporting conversation (Markdown / JSON / Plain Text)
-  const handleExportConversation = (conv: Conversation, format: 'json' | 'markdown' | 'txt') => {
-    const convMessages = messages;
+  const handleExportConversation = async (conv: Conversation, format: 'json' | 'markdown' | 'txt') => {
+    let convMessages = messages;
+    if (conv.id !== activeConversationId) {
+      try {
+        const fetched = await api.getConversation(conv.id);
+        convMessages = fetched.messages;
+      } catch (err) {
+        console.error('Failed fetching conversation messages for export:', err);
+        return;
+      }
+    }
+
     let exportData = '';
     let mimeType = 'text/plain';
     let ext = 'txt';
@@ -203,7 +239,7 @@ export default function App() {
     } else if (format === 'markdown') {
       exportData = `# ${conv.title}\n*Exported from ELYA AI on ${new Date().toLocaleString()}*\n\n---\n\n`;
       convMessages.forEach(m => {
-        const roleLabel = m.role === 'user' ? '### 👤 User' : '### ⚡ ELYA AI';
+        const roleLabel = m.role === 'user' ? '### User' : '### ELYA AI';
         exportData += `${roleLabel} (${new Date(m.createdAt).toLocaleTimeString()}):\n\n${m.content}\n\n---\n\n`;
       });
       mimeType = 'text/markdown';
@@ -224,6 +260,83 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  // Shared streaming helper
+  const streamAssistantReply = async (convId: string, historyForPrompt: Message[]) => {
+    setIsStreaming(true);
+    setStreamingContent('');
+    setStreamingNotice('');
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let docContext = '';
+    if (attachedDocument) {
+      docContext = `Attached File: ${attachedDocument.name}\n\nContent:\n${attachedDocument.textContent}`;
+    }
+
+    let accumulatedText = '';
+
+    await api.streamChat(
+      {
+        conversationId: convId,
+        messages: historyForPrompt.map(m => ({ role: m.role, content: m.content })),
+        model: activeModel,
+        mode: activeMode,
+        temperature,
+        ollamaHost,
+        documentContext: docContext,
+      },
+      chunkText => {
+        accumulatedText += chunkText;
+        setStreamingContent(accumulatedText);
+      },
+      async metadata => {
+        setIsStreaming(false);
+        abortControllerRef.current = null;
+
+        if (accumulatedText.trim()) {
+          try {
+            const assistantMsg = await api.saveMessage({
+              conversationId: convId,
+              role: 'assistant',
+              content: accumulatedText,
+              metadata: {
+                model: metadata.model || activeModel,
+                tokensCount: metadata.tokensCount,
+                tokensPerSecond: metadata.tokensPerSecond,
+                inferenceTimeMs: metadata.inferenceTimeMs,
+              },
+            });
+            setMessages(prev => [...prev, assistantMsg]);
+          } catch (saveErr) {
+            console.error('Failed saving assistant message:', saveErr);
+            setMessages(prev => [
+              ...prev,
+              {
+                id: `local_${Date.now()}`,
+                conversationId: convId,
+                role: 'assistant',
+                content: accumulatedText,
+                createdAt: new Date().toISOString(),
+                metadata: { model: metadata.model || activeModel },
+              },
+            ]);
+          }
+        }
+        setStreamingContent('');
+        api.getConversations().then(setConversations).catch(() => {});
+      },
+      error => {
+        setIsStreaming(false);
+        abortControllerRef.current = null;
+        console.error('Stream error:', error);
+        setStreamingNotice(`Error during generation: ${error.message}`);
+      },
+      controller.signal,
+      notice => setStreamingNotice(notice)
+    );
+  };
+
   // Handle Sending a Message (Streaming SSE)
   const handleSendMessage = async (userPrompt: string) => {
     if (isStreaming) return;
@@ -231,7 +344,6 @@ export default function App() {
     let convId = activeConversationId;
     let currentConv = conversations.find(c => c.id === convId);
 
-    // Create conversation on the fly if none selected
     if (!convId || !currentConv) {
       try {
         currentConv = await api.createConversation({
@@ -248,109 +360,34 @@ export default function App() {
       }
     }
 
-    // Prepare Document context if document attached
-    let docContext = '';
-    if (attachedDocument) {
-      docContext = `Attached File: ${attachedDocument.name}\n\nContent:\n${attachedDocument.textContent}`;
-    }
-
-    // Save user message to DB
-    const userMsg = await api.saveMessage({
-      conversationId: convId,
-      role: 'user',
-      content: userPrompt || `[Attached Document: ${attachedDocument?.name}]`,
-    });
-
-    const updatedMessages = [...messages, userMsg];
-    setMessages(updatedMessages);
-
-    // Prepare streaming
-    setIsStreaming(true);
-    setStreamingContent('');
-    setStreamingNotice('');
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    let accumulatedText = '';
-
-    await api.streamChat(
-      {
+    try {
+      const userMsg = await api.saveMessage({
         conversationId: convId,
-        messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
-        model: activeModel,
-        mode: activeMode,
-        temperature,
-        ollamaHost,
-        documentContext: docContext,
-      },
-      (chunkText) => {
-        accumulatedText += chunkText;
-        setStreamingContent(accumulatedText);
-      },
-      async (metadata) => {
-        setIsStreaming(false);
-        abortControllerRef.current = null;
-
-        // Save assistant message to DB
-        if (accumulatedText.trim()) {
-          const assistantMsg = await api.saveMessage({
-            conversationId: convId!,
-            role: 'assistant',
-            content: accumulatedText,
-            metadata: {
-              model: metadata.model || activeModel,
-              tokensCount: metadata.tokensCount,
-              tokensPerSecond: metadata.tokensPerSecond,
-              inferenceTimeMs: metadata.inferenceTimeMs,
-            },
-          });
-          setMessages(prev => [...prev, assistantMsg]);
-        }
-        setStreamingContent('');
-
-        // Refresh conversation list for updated timestamp / title
-        api.getConversations().then(setConversations);
-      },
-      (error) => {
-        setIsStreaming(false);
-        abortControllerRef.current = null;
-        console.error('Stream error:', error);
-        setStreamingNotice(`Error during generation: ${error.message}`);
-      },
-      controller.signal
-    );
-  };
-
-  // Stop Generation
-  const handleStopGeneration = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-    setIsStreaming(false);
-    if (streamingContent.trim() && activeConversationId) {
-      api.saveMessage({
-        conversationId: activeConversationId,
-        role: 'assistant',
-        content: streamingContent + ' [Generation stopped by user]',
-      }).then(msg => {
-        setMessages(prev => [...prev, msg]);
-        setStreamingContent('');
+        role: 'user',
+        content: userPrompt || `[Attached Document: ${attachedDocument?.name}]`,
       });
+
+      const updatedMessages = [...messages, userMsg];
+      setMessages(updatedMessages);
+      await streamAssistantReply(convId, updatedMessages);
+    } catch (err) {
+      console.error('Failed sending message:', err);
     }
   };
 
-  // Regenerate last response
-  const handleRegenerate = () => {
-    if (messages.length === 0 || isStreaming) return;
-    const lastUserMessage = [...messages].reverse().find(m => m.role === 'user');
-    if (lastUserMessage) {
-      handleSendMessage(lastUserMessage.content);
-    }
+  // Regenerate last assistant response without duplicating the user prompt
+  const handleRegenerate = async () => {
+    if (messages.length === 0 || isStreaming || !activeConversationId) return;
+    const lastUserIndex = messages.map(m => m.role).lastIndexOf('user');
+    if (lastUserIndex === -1) return;
+
+    const lastUserMessage = messages[lastUserIndex];
+    const historyUpToUser = messages.slice(0, lastUserIndex + 1);
+    setMessages(historyUpToUser);
+    await api.truncateMessagesAfter(activeConversationId, lastUserMessage.id).catch(() => {});
+    await streamAssistantReply(activeConversationId, historyUpToUser);
   };
 
-  // Feedback on message
   const handleFeedback = (messageId: string, feedback: 'like' | 'dislike') => {
     setMessages(prev =>
       prev.map(m =>
@@ -359,11 +396,11 @@ export default function App() {
           : m
       )
     );
+    api.saveMessageFeedback(messageId, feedback).catch(() => {});
   };
 
-  // Voice Assistant Bridge Query Handler (for J.A.R.V.I.S. Voice Room)
   const handleSendVoiceQuery = async (query: string): Promise<string> => {
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       let replyAccumulator = '';
       api.streamChat(
         {
@@ -374,20 +411,19 @@ export default function App() {
           temperature,
           ollamaHost,
         },
-        (chunk) => {
+        chunk => {
           replyAccumulator += chunk;
         },
         () => {
           resolve(replyAccumulator || 'I have completed processing your request.');
         },
-        (err) => {
+        err => {
           resolve(`Error: ${err.message}`);
         }
       );
     });
   };
 
-  // Profile update
   const handleUpdateProfile = async (updates: Partial<User>) => {
     try {
       const updated = await api.updateProfile(updates);
@@ -398,15 +434,22 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (isStreaming) handleStopGeneration();
     clearAuthToken();
     setUser(null);
+    setConversations([]);
+    setActiveConversationId(null);
+    setMessages([]);
+    setMemories([]);
+    setDocuments([]);
+    setAttachedDocument(null);
     setIsAuthModalOpen(true);
   };
 
   const activeConv = conversations.find(c => c.id === activeConversationId) || null;
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-neutral-950 text-neutral-100 font-sans selection:bg-cyan-500/20 selection:text-cyan-300">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-slate-100 font-sans">
       {/* Top Navigation Bar */}
       <Navbar
         user={user}
@@ -414,12 +457,13 @@ export default function App() {
         onSelectMode={mode => {
           setActiveMode(mode);
           if (activeConversationId) {
-            api.updateConversation(activeConversationId, { mode });
+            api.updateConversation(activeConversationId, { mode }).catch(() => {});
           }
         }}
         activeModel={activeModel}
         models={models}
         ollamaOnline={ollamaOnline}
+        onToggleSidebar={() => setSidebarOpen(prev => !prev)}
         onOpenModelSettings={() => setIsModelSettingsModalOpen(true)}
         onOpenVoice={() => setIsVoiceModalOpen(true)}
         onOpenMemory={() => setIsMemoryModalOpen(true)}
@@ -443,7 +487,6 @@ export default function App() {
           onClearAll={handleClearAllConversations}
           onExportConversation={handleExportConversation}
           ollamaOnline={ollamaOnline}
-          ollamaHost={ollamaHost}
           onOpenModelSettings={() => setIsModelSettingsModalOpen(true)}
           isOpen={sidebarOpen}
           onToggleOpen={() => setSidebarOpen(!sidebarOpen)}
@@ -485,7 +528,11 @@ export default function App() {
         onClose={() => setIsDocumentsModalOpen(false)}
         documents={documents}
         onDocumentUploaded={doc => setDocuments(prev => [doc, ...prev])}
-        onDocumentDeleted={id => setDocuments(prev => prev.filter(d => d.id !== id))}
+        onDocumentDeleted={id => {
+          api.deleteDocument(id).catch(err => console.error('Failed deleting document:', err));
+          setDocuments(prev => prev.filter(d => d.id !== id));
+          if (attachedDocument?.id === id) setAttachedDocument(null);
+        }}
         onAttachDocument={doc => setAttachedDocument(doc)}
         attachedDocId={attachedDocument?.id}
       />
@@ -497,7 +544,7 @@ export default function App() {
         memories={memories}
         onMemoryAdded={mem => setMemories(prev => [mem, ...prev])}
         onMemoryDeleted={id => {
-          api.deleteMemory(id);
+          api.deleteMemory(id).catch(err => console.error('Failed deleting memory:', err));
           setMemories(prev => prev.filter(m => m.id !== id));
         }}
         onUpdateProfile={handleUpdateProfile}
@@ -516,10 +563,13 @@ export default function App() {
         ollamaHost={ollamaHost}
         onUpdateOllamaHost={host => {
           setOllamaHost(host);
-          api.getModels(host).then(res => {
-            setModels(res.models);
-            setOllamaOnline(res.ollamaOnline);
-          });
+          api
+            .getModels(host)
+            .then(res => {
+              setModels(res.models);
+              setOllamaOnline(res.ollamaOnline);
+            })
+            .catch(() => {});
         }}
         temperature={temperature}
         onUpdateTemperature={temp => {
@@ -531,11 +581,23 @@ export default function App() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={loggedUser => {
+        onAuthSuccess={async loggedUser => {
           setUser(loggedUser);
-          api.getConversations().then(setConversations);
-          api.getMemories().then(setMemories);
-          api.getDocuments().then(setDocuments);
+          if (loggedUser.preferredModel) setActiveModel(loggedUser.preferredModel);
+          if (loggedUser.temperature !== undefined) setTemperature(loggedUser.temperature);
+          setAttachedDocument(null);
+          const convList = await api.getConversations().catch(() => []);
+          setConversations(convList);
+          if (convList.length > 0) {
+            setActiveConversationId(convList[0].id);
+            const fullConv = await api.getConversation(convList[0].id).catch(() => null);
+            setMessages(fullConv ? fullConv.messages : []);
+          } else {
+            setActiveConversationId(null);
+            setMessages([]);
+          }
+          api.getMemories().then(setMemories).catch(() => {});
+          api.getDocuments().then(setDocuments).catch(() => {});
         }}
       />
 

@@ -12,8 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Layers,
-  Terminal,
 } from 'lucide-react';
 import { Conversation } from '../types';
 
@@ -27,7 +25,6 @@ interface SidebarProps {
   onClearAll: () => void;
   onExportConversation: (conv: Conversation, format: 'json' | 'markdown' | 'txt') => void;
   ollamaOnline: boolean;
-  ollamaHost: string;
   onOpenModelSettings: () => void;
   isOpen: boolean;
   onToggleOpen: () => void;
@@ -43,7 +40,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onClearAll,
   onExportConversation,
   ollamaOnline,
-  ollamaHost,
   onOpenModelSettings,
   isOpen,
   onToggleOpen,
@@ -52,8 +48,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
-  // Group conversations by date
   const filteredConversations = conversations.filter(c =>
     c.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -102,18 +98,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   if (!isOpen) {
     return (
-      <div className="hidden md:flex flex-col items-center py-3 px-2 border-r border-neutral-800/80 bg-neutral-950 w-14 justify-between z-20">
+      <div className="hidden md:flex flex-col items-center py-3 px-2 border-r border-edge bg-surface w-14 justify-between z-20">
         <div className="flex flex-col items-center gap-3">
           <button
             onClick={onToggleOpen}
-            className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-slate-400 hover:text-violet-300 hover:bg-hover transition-colors cursor-pointer"
             title="Expand Sidebar"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
           <button
             onClick={onNewChat}
-            className="p-2.5 rounded-lg bg-cyan-600/20 text-cyan-400 hover:bg-cyan-600/30 border border-cyan-800/50 transition-colors cursor-pointer"
+            className="p-2.5 rounded-lg bg-gradient-to-br from-emerald-500 to-blue-600 text-white shadow-md hover:opacity-90 transition-opacity cursor-pointer"
             title="New Chat (⌘K)"
           >
             <Plus className="w-4 h-4" />
@@ -122,12 +118,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           onClick={onOpenModelSettings}
-          className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors cursor-pointer"
+          className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-hover transition-colors cursor-pointer"
           title="Ollama Status"
         >
           <span
             className={`block w-2.5 h-2.5 rounded-full ${
-              ollamaOnline ? 'bg-emerald-400' : 'bg-cyan-400'
+              ollamaOnline ? 'bg-emerald-400' : 'bg-violet-400'
             }`}
           />
         </button>
@@ -136,24 +132,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }
 
   return (
-    <aside className="w-72 sm:w-80 h-full border-r border-neutral-800/80 bg-neutral-950/95 flex flex-col justify-between z-20 select-none">
+    <>
+      <div
+        className="fixed inset-0 top-14 bg-black/60 backdrop-blur-xs z-30 md:hidden"
+        onClick={onToggleOpen}
+      />
+      <aside className="fixed inset-y-0 top-14 left-0 z-40 md:static md:top-0 md:z-20 w-72 sm:w-80 h-[calc(100vh-3.5rem)] md:h-full border-r border-edge bg-surface flex flex-col justify-between select-none shadow-2xl md:shadow-none">
       {/* Top Header & Search */}
       <div className="p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <button
             onClick={onNewChat}
-            className="flex-1 flex items-center justify-center gap-2 py-2 px-3.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium text-xs shadow-md shadow-cyan-900/30 transition-all cursor-pointer"
+            className="flex-1 flex items-center justify-center gap-2 py-2 px-3.5 rounded-lg bg-gradient-to-r from-blue-600 via-emerald-500 to-emerald-600 hover:brightness-110 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>New Chat</span>
-            <kbd className="hidden sm:inline text-[10px] bg-black/30 px-1.5 py-0.5 rounded font-mono text-cyan-200 ml-1">
+            <kbd className="hidden sm:inline text-[10px] bg-black/30 px-1.5 py-0.5 rounded font-mono text-violet-300 ml-1">
               ⌘K
             </kbd>
           </button>
 
           <button
             onClick={onToggleOpen}
-            className="ml-2 p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors cursor-pointer"
+            className="ml-2 p-2 rounded-lg text-slate-400 hover:text-violet-300 hover:bg-hover transition-colors cursor-pointer"
             title="Collapse Sidebar"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -162,18 +163,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Search Bar */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-blue-400 absolute left-3 top-2.5" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search conversations..."
-            className="w-full bg-neutral-900/80 border border-neutral-800 rounded-lg pl-8.5 pr-3 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-cyan-500/70 transition-colors"
+            className="w-full bg-elevated border border-edge rounded-lg pl-9 pr-8 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-400 transition-colors"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-neutral-500 hover:text-neutral-300"
+              className="absolute right-2.5 top-2 text-slate-400 hover:text-violet-300 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -184,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Conversations List */}
       <div className="flex-1 overflow-y-auto px-2 space-y-4 py-1">
         {filteredConversations.length === 0 ? (
-          <div className="p-6 text-center text-xs text-neutral-500">
+          <div className="p-6 text-center text-xs text-slate-400">
             {searchQuery ? 'No matching conversations' : 'No conversations yet. Start a new chat!'}
           </div>
         ) : (
@@ -198,54 +199,75 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Bottom Hardware / Ollama Status Card */}
-      <div className="p-3 border-t border-neutral-800/80 bg-neutral-950 space-y-2">
+      <div className="p-3 border-t border-edge bg-surface space-y-2">
         <div
           onClick={onOpenModelSettings}
-          className="p-2.5 rounded-lg bg-neutral-900/80 hover:bg-neutral-850 border border-neutral-800 flex items-center justify-between cursor-pointer transition-colors group"
+          className="p-2.5 rounded-lg bg-elevated hover:bg-hover border border-edge flex items-center justify-between cursor-pointer transition-colors group"
         >
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-md bg-neutral-800 text-neutral-300 group-hover:text-cyan-400 transition-colors">
+            <div className="p-1.5 rounded-md bg-surface text-emerald-400 border border-edge">
               <Cpu className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-neutral-200">Ollama Engine</span>
+                <span className="text-xs font-bold text-slate-100">Ollama Engine</span>
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    ollamaOnline ? 'bg-emerald-400' : 'bg-cyan-400'
+                    ollamaOnline ? 'bg-emerald-400' : 'bg-violet-400'
                   }`}
                 />
               </div>
-              <span className="text-[10px] text-neutral-500 font-mono truncate max-w-[140px]">
+              <span className="text-[10px] text-blue-300 font-mono truncate max-w-[140px]">
                 {ollamaOnline ? 'Local Connected' : 'Cloud Fallback Ready'}
               </span>
             </div>
           </div>
-          <span className="text-[10px] font-mono text-neutral-400 bg-neutral-950 px-2 py-0.5 rounded border border-neutral-800">
+          <span className="text-[10px] font-mono text-violet-300 bg-surface px-2 py-0.5 rounded border border-edge font-bold">
             Config
           </span>
         </div>
 
         {conversations.length > 0 && (
-          <div className="flex items-center justify-between pt-1 text-[11px] text-neutral-500 px-1">
+          <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400 px-1">
             <span>{conversations.length} conversation{conversations.length !== 1 ? 's' : ''}</span>
-            <button
-              onClick={onClearAll}
-              className="text-neutral-500 hover:text-rose-400 transition-colors cursor-pointer"
-            >
-              Clear all
-            </button>
+            {confirmClearAll ? (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    onClearAll();
+                    setConfirmClearAll(false);
+                  }}
+                  className="text-violet-300 hover:text-violet-200 font-bold transition-colors cursor-pointer"
+                >
+                  Confirm Clear
+                </button>
+                <button
+                  onClick={() => setConfirmClearAll(false)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmClearAll(true)}
+                className="text-slate-400 hover:text-violet-300 transition-colors cursor-pointer font-semibold"
+              >
+                Clear all
+              </button>
+            )}
           </div>
         )}
       </div>
     </aside>
+    </>
   );
 
   function renderGroup(title: string, items: Conversation[]) {
     if (items.length === 0) return null;
     return (
       <div key={title} className="space-y-0.5">
-        <div className="px-2.5 py-1 text-[10px] font-semibold text-neutral-500 uppercase tracking-wider font-mono">
+        <div className="px-2.5 py-1 text-[10px] font-bold text-blue-400/80 uppercase tracking-wider font-mono">
           {title}
         </div>
         {items.map(conv => {
@@ -257,15 +279,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={conv.id}
               className={`group relative flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-neutral-850 text-neutral-100 font-medium border border-neutral-750'
-                  : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900/60'
+                  ? 'bg-elevated text-white font-bold border border-blue-500/60 shadow-sm'
+                  : 'text-slate-300 hover:text-white hover:bg-hover border border-transparent'
               }`}
               onClick={() => {
-                if (!isEditing) onSelectConversation(conv.id);
+                if (!isEditing) {
+                  onSelectConversation(conv.id);
+                  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                    onToggleOpen();
+                  }
+                }
               }}
             >
               <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
-                <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-neutral-500'}`} />
+                <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-violet-300' : 'text-blue-400/70'}`} />
                 {isEditing ? (
                   <div className="flex items-center gap-1 w-full" onClick={e => e.stopPropagation()}>
                     <input
@@ -277,17 +304,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         if (e.key === 'Escape') setEditingId(null);
                       }}
                       autoFocus
-                      className="w-full bg-neutral-900 border border-cyan-500 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                      className="w-full bg-surface border border-emerald-400 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
                     />
                     <button
                       onClick={() => handleSaveRename(conv.id)}
-                      className="p-1 hover:text-emerald-400 text-neutral-400"
+                      className="p-1 hover:text-emerald-400 text-slate-300 cursor-pointer"
                     >
                       <Check className="w-3 h-3" />
                     </button>
                     <button
                       onClick={() => setEditingId(null)}
-                      className="p-1 hover:text-rose-400 text-neutral-400"
+                      className="p-1 hover:text-violet-300 text-slate-300 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -304,14 +331,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       e.stopPropagation();
                       setOpenMenuId(openMenuId === conv.id ? null : conv.id);
                     }}
-                    className={`p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 ${
-                      openMenuId === conv.id ? 'opacity-100 bg-neutral-800' : ''
+                    className={`p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-surface text-slate-400 hover:text-violet-300 cursor-pointer ${
+                      openMenuId === conv.id ? 'opacity-100 bg-surface' : ''
                     }`}
                   >
                     <MoreVertical className="w-3 h-3" />
                   </button>
 
-                  {/* Context Menu Dropdown */}
                   {openMenuId === conv.id && (
                     <>
                       <div
@@ -322,27 +348,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }}
                       />
                       <div
-                        className="absolute right-0 top-6 w-44 rounded-lg bg-neutral-900 border border-neutral-800 shadow-xl p-1 z-40 text-xs"
+                        className="absolute right-0 top-6 w-44 rounded-lg bg-elevated border border-edge shadow-xl p-1 z-40 text-xs"
                         onClick={e => e.stopPropagation()}
                       >
                         <button
                           onClick={() => handleStartRename(conv)}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-slate-200 hover:text-white hover:bg-hover transition-colors cursor-pointer"
                         >
-                          <Edit2 className="w-3 h-3 text-cyan-400" />
+                          <Edit2 className="w-3 h-3 text-violet-400" />
                           <span>Rename</span>
                         </button>
 
-                        <div className="py-0.5 border-t border-neutral-800 my-1" />
+                        <div className="py-0.5 border-t border-edge my-1" />
 
                         <button
                           onClick={() => {
                             onExportConversation(conv, 'markdown');
                             setOpenMenuId(null);
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-slate-200 hover:text-white hover:bg-hover transition-colors cursor-pointer"
                         >
-                          <Download className="w-3 h-3 text-blue-400" />
+                          <Download className="w-3 h-3 text-emerald-400" />
                           <span>Export Markdown</span>
                         </button>
 
@@ -351,20 +377,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onExportConversation(conv, 'json');
                             setOpenMenuId(null);
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-slate-200 hover:text-white hover:bg-hover transition-colors cursor-pointer"
                         >
-                          <Download className="w-3 h-3 text-indigo-400" />
+                          <Download className="w-3 h-3 text-blue-400" />
                           <span>Export JSON</span>
                         </button>
 
-                        <div className="py-0.5 border-t border-neutral-800 my-1" />
+                        <div className="py-0.5 border-t border-edge my-1" />
 
                         <button
                           onClick={() => {
                             onDeleteConversation(conv.id);
                             setOpenMenuId(null);
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-rose-400 hover:bg-rose-950/30 transition-colors"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-violet-300 hover:bg-hover transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                           <span>Delete</span>

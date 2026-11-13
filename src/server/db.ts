@@ -27,6 +27,7 @@ export interface Message {
     inferenceTimeMs?: number;
     thoughtProcess?: string;
     sources?: string[];
+    feedback?: 'like' | 'dislike';
   };
 }
 
@@ -105,7 +106,7 @@ function initDatabase() {
       email: 'demo@elya.ai',
       name: 'Alex Vance',
       passwordHash: demoPasswordHash,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
+      avatar: '/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png',
       createdAt: new Date().toISOString(),
       customInstructions: 'Act as a senior software architect and tech executive. Provide concise, clean, well-formatted answers with production-grade code examples.',
       preferredModel: 'llama3.1:8b',
@@ -137,7 +138,7 @@ function initDatabase() {
         id: 'msg_002',
         conversationId: convId,
         role: 'assistant',
-        content: `Greetings! I am **ELYA AI**, your private, high-performance personal AI platform.\n\n### ⚡ Core Architecture\n\n1. **Local AI Engine**: Connected directly to your local **Ollama** runtime (\`http://localhost:11434\`), powering models like \`llama3.1:8b\`, \`mistral:7b\`, \`gemma2:9b\`, and \`phi3:mini\` with 100% data privacy.\n2. **Cloud Fallback**: Automated failover to Google Gemini (\`gemini-3.8-flash\`) when you require hyperspeed inference or when local hardware is offline.\n3. **ELYA Voice**: J.A.R.V.I.S.-inspired voice assistant with live audio visualizer, Faster-Whisper transcription, and pyttsx3 speech synthesis.\n4. **Document Intelligence**: Upload PDFs, code files, and Markdown notes for instant semantic retrieval.\n5. **AI Memory**: Persistent user preferences with privacy control.\n\nHow may I assist your engineering workflow today?`,
+        content: `Greetings! I am **ELYA AI**, your private, high-performance personal AI platform.\n\n### ⚡ Core Architecture\n\n1. **Local AI Engine**: Connected directly to your local **Ollama** runtime (\`http://localhost:11434\`), powering models like \`llama3.1:8b\`, \`mistral:7b\`, \`gemma2:9b\`, and \`phi3:mini\` with 100% data privacy.\n2. **Cloud Fallback**: Automated failover to Google Gemini (\`gemini-4-hydrogen\`) when you require hyperspeed inference or when local hardware is offline.\n3. **ELYA Voice**: J.A.R.V.I.S.-inspired voice assistant with live audio visualizer, Faster-Whisper transcription, and pyttsx3 speech synthesis.\n4. **Document Intelligence**: Upload PDFs, code files, and Markdown notes for instant semantic retrieval.\n5. **AI Memory**: Persistent user preferences with privacy control.\n\nHow may I assist your engineering workflow today?`,
         createdAt: new Date(Date.now() - 3400000).toISOString(),
         metadata: {
           model: 'llama3.1:8b (Ollama Local)',

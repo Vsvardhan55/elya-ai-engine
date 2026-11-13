@@ -15,17 +15,15 @@ import {
   Code,
   PenTool,
   GraduationCap,
-  Sparkles,
-  Cpu,
   FileText,
   AlertCircle,
-  ExternalLink,
   ChevronDown,
   ChevronRight,
   BrainCircuit,
 } from 'lucide-react';
 import { Message, Conversation, AssistantMode, ModelInfo, DocumentItem } from '../types';
 import { MarkdownView } from './MarkdownView';
+import { ElyaMascot } from './ElyaMascot';
 
 interface ChatAreaProps {
   conversation: Conversation | null;
@@ -60,7 +58,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onRegenerate,
   onFeedback,
   activeMode,
-  onSelectMode,
   activeModel,
   models,
   ollamaOnline,
@@ -82,12 +79,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
   const currentModelInfo = models.find(m => m.id === activeModel);
 
-  // Auto-scroll on new messages or stream
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMessageId(null);
+  }, [conversation?.id]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingContent]);
 
-  // Adjust textarea height dynamically
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -95,7 +97,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }
   }, [input]);
 
-  // Initialize Web Speech API for voice dictation
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -116,16 +117,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         }
       };
 
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognition.onerror = () => {
-        setIsListening(false);
-      };
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = () => setIsListening(false);
 
       speechRecognitionRef.current = recognition;
     }
+
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, []);
 
   const toggleVoiceDictation = () => {
@@ -166,12 +168,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   };
 
   const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text).catch(() => {});
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // Text to Speech playback
   const handleSpeak = (messageId: string, text: string) => {
     if ('speechSynthesis' in window) {
       if (speakingMessageId === messageId) {
@@ -181,7 +182,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       }
 
       window.speechSynthesis.cancel();
-      // Clean markdown tags for natural speech
       const cleanText = text
         .replace(/```[\s\S]*?```/g, 'Code block omitted.')
         .replace(/[#*`_]/g, '');
@@ -190,9 +190,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       utterance.rate = 1.05;
       utterance.pitch = 1.0;
 
-      // Select female or modern voice if available
       const voices = window.speechSynthesis.getVoices();
-      const preferred = voices.find(v => v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha'));
+      const preferred = voices.find(
+        v => v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha')
+      );
       if (preferred) utterance.voice = preferred;
 
       utterance.onend = () => setSpeakingMessageId(null);
@@ -203,12 +204,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }
   };
 
-  // Prompt Starter cards for empty conversation
+  // Starter prompts styled harmoniously with Violet, Green, and Blue accents
   const starterPrompts = [
     {
       title: 'High-Performance Engine',
       prompt: 'Write an asynchronous, fault-tolerant worker queue in TypeScript with exponential backoff and typed error boundaries.',
-      icon: <Code className="w-4 h-4 text-cyan-400" />,
+      icon: <Code className="w-4 h-4 text-blue-400" />,
       category: 'Coding',
     },
     {
@@ -226,37 +227,42 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     {
       title: 'Document Analysis Plan',
       prompt: 'How do you extract semantic chunks from PDF and code files to conduct accurate grounded Q&A with minimal hallucination?',
-      icon: <FileText className="w-4 h-4 text-amber-400" />,
+      icon: <FileText className="w-4 h-4 text-blue-300" />,
       category: 'Document',
     },
   ];
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#080a10] relative overflow-hidden">
-      {/* Background Cybernetic Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-b from-cyan-900/10 via-indigo-950/5 to-transparent blur-3xl pointer-events-none -z-10" />
+    <div className="flex-1 flex flex-col h-full bg-canvas relative overflow-hidden">
+      {/* Subtle Combined Violet + Green + Blue Glow Backdrop */}
+      <div className="absolute top-0 left-0 right-0 h-[360px] tri-glow-backdrop pointer-events-none" />
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-6">
+      <div className="relative flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-6">
         {messages.length === 0 ? (
           <div className="max-w-3xl mx-auto py-8 space-y-8 animate-fadeIn">
             {/* Hero Welcome Card */}
-            <div className="text-center space-y-3">
-              <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-cyan-950/80 to-neutral-900 border border-cyan-800/40 shadow-xl shadow-cyan-950/50 mb-2">
-                <Sparkles className="w-8 h-8 text-cyan-400 animate-pulse-slow" />
+            <div className="text-center space-y-3.5">
+              <div className="mb-1 flex justify-center">
+                <ElyaMascot size="lg" isStreaming={isStreaming} />
               </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                ELYA AI
-              </h1>
-              <p className="text-neutral-400 text-sm max-w-xl mx-auto leading-relaxed">
-                Personal intelligence platform powered by local <span className="text-cyan-300 font-medium">Ollama</span> models, seamless cloud acceleration, and voice interactivity.
+              <div className="space-y-1">
+                <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                  ELYA AI
+                </h1>
+                <p className="text-xs sm:text-sm font-bold text-violet-300 tracking-wide">
+                  Cute Elf Companion · Intelligent Assistant
+                </p>
+              </div>
+              <p className="text-slate-300 text-sm max-w-xl mx-auto leading-relaxed">
+                Personal intelligence platform powered by local <span className="text-emerald-300 font-bold">Ollama</span> models, seamless <span className="text-blue-300 font-bold">cloud</span> acceleration, and <span className="text-violet-300 font-bold">voice</span> interactivity.
               </p>
 
-              {/* Engine Status Banner */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neutral-900/80 border border-neutral-800 text-xs text-neutral-300">
+              {/* Engine Status Line (unboxed clean metadata bar) */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-surface border border-edge text-xs text-slate-300">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    ollamaOnline ? 'bg-emerald-400 animate-ping' : 'bg-cyan-400'
+                    ollamaOnline ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400 animate-pulse'
                   }`}
                 />
                 <span className="font-mono">
@@ -264,11 +270,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 </span>
                 <span className="text-neutral-600">·</span>
                 <span className="text-neutral-400 font-mono">
-                  {ollamaOnline ? 'Local Ollama Active' : 'ELYA Cloud Fallback Enabled'}
+                  {ollamaOnline ? 'Local Ollama Active' : 'ELYA Cloud Ready'}
                 </span>
                 <button
                   onClick={onOpenModelSettings}
-                  className="text-cyan-400 hover:text-cyan-300 ml-1 underline cursor-pointer"
+                  className="text-violet-300 hover:underline font-bold ml-1 cursor-pointer"
                 >
                   Change
                 </button>
@@ -281,20 +287,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 <button
                   key={index}
                   onClick={() => onSendMessage(starter.prompt)}
-                  className="p-4 rounded-xl bg-neutral-900/70 hover:bg-neutral-850/90 border border-neutral-800/80 hover:border-cyan-700/50 text-left transition-all group shadow-sm hover:shadow-cyan-950/20 cursor-pointer"
+                  className="p-4 rounded-xl bg-surface hover:bg-elevated border border-edge hover:border-blue-400/60 text-left transition-all group shadow-sm cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1.5">
-                    <div className="p-1.5 rounded-lg bg-neutral-800 group-hover:bg-neutral-750 transition-colors">
+                    <div className="p-1.5 rounded-lg bg-elevated group-hover:bg-hover transition-colors border border-edge">
                       {starter.icon}
                     </div>
-                    <span className="text-xs font-semibold text-neutral-200 group-hover:text-cyan-300 transition-colors">
+                    <span className="text-xs font-bold text-slate-100 group-hover:text-violet-300 transition-colors">
                       {starter.title}
                     </span>
-                    <span className="text-[10px] text-neutral-500 font-mono ml-auto">
+                    <span className="text-[10px] text-slate-400 font-mono ml-auto">
                       {starter.category}
                     </span>
                   </div>
-                  <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
                     {starter.prompt}
                   </p>
                 </button>
@@ -313,10 +319,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   className={`flex gap-3.5 group ${isAssistant ? 'items-start' : 'items-start justify-end'}`}
                 >
                   {isAssistant && (
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-indigo-600 p-[1.5px] shrink-0 mt-0.5 shadow-md shadow-cyan-950/40">
-                      <div className="w-full h-full bg-neutral-950 rounded-[7px] flex items-center justify-center">
-                        <Sparkles className="w-4 h-4 text-cyan-400" />
-                      </div>
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 p-[1.5px] shrink-0 mt-0.5 shadow-md">
+                      <img
+                        src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
+                        alt="ELYA AI"
+                        className="w-full h-full rounded-full object-cover bg-surface"
+                      />
                     </div>
                   )}
 
@@ -325,13 +333,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     <div
                       className={`p-4 rounded-2xl ${
                         isAssistant
-                          ? 'bg-neutral-900/80 border border-neutral-800/80 text-neutral-100 shadow-sm'
-                          : 'bg-gradient-to-r from-cyan-900/40 to-blue-900/40 border border-cyan-700/40 text-neutral-100 ml-auto'
+                          ? 'bg-surface border border-edge text-slate-100 shadow-sm'
+                          : 'bg-blue-600/20 border border-blue-500/45 text-slate-100 ml-auto'
                       }`}
                     >
-                      {/* Thought process expander if present */}
                       {message.metadata?.thoughtProcess && (
-                        <div className="mb-3 border-b border-neutral-800 pb-2">
+                        <div className="mb-3 border-b border-edge pb-2">
                           <button
                             onClick={() =>
                               setExpandedThoughts(prev => ({
@@ -339,9 +346,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                 [message.id]: !prev[message.id],
                               }))
                             }
-                            className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-cyan-400 transition-colors cursor-pointer"
+                            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-violet-300 transition-colors cursor-pointer"
                           >
-                            <BrainCircuit className="w-3.5 h-3.5 text-cyan-400" />
+                            <BrainCircuit className="w-3.5 h-3.5 text-violet-300" />
                             <span className="font-mono">ELYA Reasoning Process</span>
                             {expandedThoughts[message.id] ? (
                               <ChevronDown className="w-3 h-3" />
@@ -350,44 +357,41 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                             )}
                           </button>
                           {expandedThoughts[message.id] && (
-                            <div className="mt-2 p-2.5 rounded bg-neutral-950 text-xs font-mono text-neutral-400 whitespace-pre-wrap leading-relaxed">
+                            <div className="mt-2 p-2.5 rounded bg-canvas border border-edge text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
                               {message.metadata.thoughtProcess}
                             </div>
                           )}
                         </div>
                       )}
 
-                      {/* Content */}
                       <MarkdownView content={message.content} />
                     </div>
 
                     {/* Metadata & Actions Toolbar */}
                     {isAssistant && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-neutral-500">
-                        {/* Telemetry info */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
                         <div className="flex items-center gap-2 text-[11px] font-mono">
                           {message.metadata?.model && (
-                            <span className="text-neutral-400 font-medium">{message.metadata.model}</span>
+                            <span className="text-blue-300 font-medium">{message.metadata.model}</span>
                           )}
                           {message.metadata?.tokensPerSecond && (
                             <>
-                              <span className="text-neutral-700">·</span>
-                              <span className="text-cyan-400/90">{message.metadata.tokensPerSecond} t/s</span>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-violet-300 font-semibold">{message.metadata.tokensPerSecond} t/s</span>
                             </>
                           )}
                           {message.metadata?.inferenceTimeMs && (
                             <>
-                              <span className="text-neutral-700">·</span>
-                              <span>{(message.metadata.inferenceTimeMs / 1000).toFixed(2)}s</span>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-emerald-300">{(message.metadata.inferenceTimeMs / 1000).toFixed(2)}s</span>
                             </>
                           )}
                         </div>
 
-                        {/* Action buttons */}
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleCopyMessage(message.id, message.content)}
-                            className="p-1.5 rounded hover:bg-neutral-850 hover:text-neutral-200 text-neutral-500 transition-colors cursor-pointer"
+                            className="p-1.5 rounded hover:bg-hover hover:text-white text-slate-400 transition-colors cursor-pointer"
                             title="Copy message"
                           >
                             {copiedId === message.id ? (
@@ -399,8 +403,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                           <button
                             onClick={() => handleSpeak(message.id, message.content)}
-                            className={`p-1.5 rounded hover:bg-neutral-850 transition-colors cursor-pointer ${
-                              isSpeaking ? 'text-cyan-400 bg-neutral-800' : 'text-neutral-500 hover:text-neutral-200'
+                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
+                              isSpeaking ? 'text-violet-300 bg-elevated' : 'text-slate-400 hover:text-white'
                             }`}
                             title={isSpeaking ? 'Stop speech' : 'Read aloud with ELYA Voice'}
                           >
@@ -413,7 +417,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                           <button
                             onClick={onRegenerate}
-                            className="p-1.5 rounded hover:bg-neutral-850 hover:text-neutral-200 text-neutral-500 transition-colors cursor-pointer"
+                            className="p-1.5 rounded hover:bg-hover hover:text-white text-neutral-400 transition-colors cursor-pointer"
                             title="Regenerate response"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
@@ -421,8 +425,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                           <button
                             onClick={() => onFeedback(message.id, 'like')}
-                            className={`p-1.5 rounded hover:bg-neutral-850 transition-colors cursor-pointer ${
-                              message.metadata?.feedback === 'like' ? 'text-emerald-400' : 'text-neutral-500 hover:text-neutral-200'
+                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
+                              message.metadata?.feedback === 'like' ? 'text-emerald-400' : 'text-neutral-400 hover:text-white'
                             }`}
                             title="Good response"
                           >
@@ -431,8 +435,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                           <button
                             onClick={() => onFeedback(message.id, 'dislike')}
-                            className={`p-1.5 rounded hover:bg-neutral-850 transition-colors cursor-pointer ${
-                              message.metadata?.feedback === 'dislike' ? 'text-rose-400' : 'text-neutral-500 hover:text-neutral-200'
+                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
+                              message.metadata?.feedback === 'dislike' ? 'text-rose-400' : 'text-neutral-400 hover:text-white'
                             }`}
                             title="Poor response"
                           >
@@ -449,26 +453,27 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {/* Real-time Streaming Response Message */}
             {isStreaming && (
               <div className="flex gap-3.5 items-start">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-indigo-600 p-[1.5px] shrink-0 mt-0.5 shadow-md shadow-cyan-950/40">
-                  <div className="w-full h-full bg-neutral-950 rounded-[7px] flex items-center justify-center">
-                    <Sparkles className="w-4 h-4 text-cyan-400 animate-spin-slow" />
-                  </div>
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 p-[1.5px] shrink-0 mt-0.5 shadow-md animate-pulse">
+                  <img
+                    src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
+                    alt="ELYA AI Streaming"
+                    className="w-full h-full rounded-full object-cover bg-surface"
+                  />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <div className="p-4 rounded-2xl bg-neutral-900/80 border border-neutral-800/80 text-neutral-100 shadow-sm relative">
+                  <div className="p-4 rounded-2xl bg-surface border border-edge text-slate-100 shadow-sm relative">
                     {streamingNotice && (
-                      <div className="mb-2 text-xs font-mono text-cyan-400/90 flex items-center gap-1.5 bg-cyan-950/40 p-2 rounded border border-cyan-800/30">
-                        <AlertCircle className="w-3.5 h-3.5 text-cyan-400" />
+                      <div className="mb-2 text-xs font-mono text-violet-300 flex items-center gap-1.5 bg-violet-500/10 p-2 rounded border border-violet-400/35">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{streamingNotice}</span>
                       </div>
                     )}
                     <MarkdownView content={streamingContent || 'Thinking...'} />
-                    {/* Blinking streaming cursor */}
-                    <span className="inline-block w-2 h-4 ml-1 bg-cyan-400 animate-pulse align-middle" />
+                    <span className="inline-block w-2 h-4 ml-1 bg-emerald-400 animate-pulse align-middle" />
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono px-1">
-                    <span className="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                    <span>Streaming inference from {currentModelInfo?.name || activeModel}...</span>
+                  <div className="flex items-center gap-2 text-xs text-slate-400 font-mono px-1">
+                    <span className="inline-block w-2 h-2 rounded-full bg-violet-400 animate-ping" />
+                    <span>Streaming inference from <strong className="text-blue-300">{currentModelInfo?.name || activeModel}</strong>...</span>
                   </div>
                 </div>
               </div>
@@ -480,25 +485,23 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       </div>
 
       {/* Chat Input Floating Container */}
-      <div className="p-4 md:px-8 border-t border-neutral-800/80 bg-neutral-950/90 backdrop-blur-md">
+      <div className="p-4 md:px-8 border-t border-edge bg-surface/95 backdrop-blur-md">
         <div className="max-w-3xl mx-auto space-y-2">
-          {/* Active Attached Document Badge */}
           {attachedDocument && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-800/50 text-cyan-300 text-xs w-fit">
-              <FileText className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-medium truncate max-w-[200px]">{attachedDocument.name}</span>
-              <span className="text-[10px] text-cyan-400/70 font-mono">({Math.ceil(attachedDocument.fileSize / 1024)} KB)</span>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/35 text-emerald-300 text-xs w-fit">
+              <FileText className="w-3.5 h-3.5" />
+              <span className="font-semibold truncate max-w-[200px]">{attachedDocument.name}</span>
+              <span className="text-[10px] opacity-80 font-mono">({Math.ceil(attachedDocument.fileSize / 1024)} KB)</span>
               <button
                 onClick={onRemoveAttachedDocument}
-                className="text-neutral-400 hover:text-white ml-1 cursor-pointer"
+                className="text-slate-300 hover:text-white ml-1 cursor-pointer font-bold"
               >
                 ×
               </button>
             </div>
           )}
 
-          {/* Input Box Card */}
-          <div className="relative rounded-2xl bg-neutral-900/90 border border-neutral-800 focus-within:border-cyan-500/70 shadow-lg shadow-black/40 transition-all">
+          <div className="relative rounded-2xl bg-elevated border border-edge focus-within:border-blue-400 shadow-lg transition-all">
             <textarea
               ref={textareaRef}
               value={input}
@@ -510,58 +513,52 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   : `Message ELYA AI (${activeMode} mode, ${currentModelInfo?.name || activeModel})...`
               }
               rows={1}
-              className="w-full bg-transparent px-4 pt-3.5 pb-12 text-sm text-neutral-100 placeholder-neutral-500 resize-none focus:outline-none min-h-[54px] max-h-[220px]"
+              className="w-full bg-transparent px-4 pt-3.5 pb-12 text-sm text-slate-100 placeholder-slate-500 resize-none focus:outline-none min-h-[54px] max-h-[220px]"
             />
 
-            {/* Bottom Actions inside Input Box */}
             <div className="absolute left-3 bottom-2.5 right-3 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                {/* Document Attachment Button */}
                 <button
                   onClick={onOpenDocuments}
-                  className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-hover transition-colors cursor-pointer"
                   title="Attach Document (PDF, TXT, MD, Code)"
                 >
                   <Paperclip className="w-4 h-4" />
                 </button>
 
-                {/* Voice Dictation (Web Speech Mic) */}
                 <button
                   onClick={toggleVoiceDictation}
                   className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                     isListening
                       ? 'text-rose-400 bg-rose-950/60 ring-1 ring-rose-500 animate-pulse'
-                      : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'
+                      : 'text-slate-400 hover:text-violet-300 hover:bg-hover'
                   }`}
                   title={isListening ? 'Stop microphone dictation' : 'Speak message (Voice STT)'}
                 >
                   {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
 
-                {/* Full J.A.R.V.I.S. Voice Orb Modal */}
                 <button
                   onClick={onOpenVoice}
-                  className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-800/80 hover:bg-neutral-800 text-cyan-300 text-[11px] font-medium transition-colors cursor-pointer"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-hover border border-edge text-emerald-300 hover:text-violet-300 text-[11px] font-bold transition-colors cursor-pointer"
                   title="Open J.A.R.V.I.S. Voice Chamber"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-ping" />
                   <span>Voice Room</span>
                 </button>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Character/Token indicator */}
                 {input.length > 0 && (
-                  <span className="text-[10px] font-mono text-neutral-500">
+                  <span className="text-[10px] font-mono text-slate-400">
                     {input.length} chars
                   </span>
                 )}
 
-                {/* Send or Stop Generation Button */}
                 {isStreaming ? (
                   <button
                     onClick={onStopGeneration}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs shadow-md transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer"
                     title="Stop response generation"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
@@ -573,8 +570,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     disabled={!input.trim() && !attachedDocument}
                     className={`p-2 rounded-xl transition-all cursor-pointer ${
                       input.trim() || attachedDocument
-                        ? 'bg-cyan-500 hover:bg-cyan-400 text-neutral-950 font-semibold shadow-md shadow-cyan-500/20'
-                        : 'bg-neutral-800 text-neutral-600 cursor-not-allowed'
+                        ? 'bg-gradient-to-r from-blue-600 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold shadow-md'
+                        : 'bg-surface text-slate-600 cursor-not-allowed border border-edge'
                     }`}
                     title="Send message (Enter)"
                   >
@@ -585,9 +582,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
           </div>
 
-          {/* Privacy & Discretion Footnote */}
-          <div className="text-center text-[10px] text-neutral-600 flex items-center justify-center gap-2">
-            <span>ELYA AI is an independent, privacy-conscious platform.</span>
+          <div className="text-center text-[10px] text-slate-500 flex items-center justify-center gap-2">
+            <span className="text-violet-300/90 font-semibold">ELYA AI</span>
+            <span>·</span>
+            <span>Cute Elf Companion Platform</span>
             <span>·</span>
             <span>Ollama Local LLM + Cloud Hybrid</span>
           </div>

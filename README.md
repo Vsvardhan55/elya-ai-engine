@@ -12,7 +12,7 @@
    - 100% offline edge processing with zero telemetry or data leakage.
 
 2. **Automated Cloud Resilience (Hybrid Engine)**:
-   - Automated zero-configuration fallback to **Google Gemini 3.8 Flash** via `@google/genai` when local Ollama daemon is offline or low on VRAM.
+   - Automated zero-configuration fallback to **Google Gemini 4 Hydrogen** via `@google/genai` when local Ollama daemon is offline or low on VRAM.
 
 3. **J.A.R.V.I.S. Voice Room (ELYA Voice)**:
    - Futuristic cybernetic audio reactive waveform orb pulsing to frequency spectra.
@@ -45,7 +45,7 @@
 - **Backend**: Node.js & Express, REST API, Server-Sent Events (SSE) token streaming.
 - **AI Integrations**:
   - Local: Ollama REST API (`/api/chat`, `/api/tags`).
-  - Cloud: Google Gen AI SDK (`@google/genai` with `gemini-3.8-flash`).
+  - Cloud: Google Gen AI SDK (`@google/genai` with `gemini-4-hydrogen`).
 - **Security & Data**: JWT token authentication, bcrypt password hashing, persistent isolated workspaces.
 - **Voice Service**: Python 3.10+, Faster-Whisper, OpenWakeWord, pyttsx3, SoundDevice.
 - **Desktop**: Electron, Electron-Builder (Windows NSIS & macOS DMG/Zip).

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { Response } from 'express';
 
 export interface ChatRequestOptions {
@@ -15,37 +15,58 @@ export interface ChatRequestOptions {
 
 const DEFAULT_OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 
+function normalizeHostUrl(rawHost?: string): string {
+  const candidate = (rawHost || DEFAULT_OLLAMA_HOST).trim().replace(/\/+$/, '');
+  const parsed = new URL(candidate);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Invalid Ollama host protocol');
+  }
+  return parsed.origin;
+}
+
 // Check Ollama connection
 export async function checkOllamaConnection(host: string = DEFAULT_OLLAMA_HOST) {
   const startTime = Date.now();
+  let normalizedHost = DEFAULT_OLLAMA_HOST;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1800);
+
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
-    const res = await fetch(`${host}/api/tags`, {
+    normalizedHost = normalizeHostUrl(host);
+    const res = await fetch(`${normalizedHost}/api/tags`, {
       method: 'GET',
       signal: controller.signal,
     });
-    clearTimeout(timeout);
 
     if (res.ok) {
-      const data = await res.json() as { models?: Array<{ name: string; size: number; modified_at: string }> };
+      const data = (await res.json()) as {
+        models?: Array<{ name: string; size: number; modified_at: string }>;
+      };
       const latency = Date.now() - startTime;
       return {
         online: true,
         latencyMs: latency,
-        host,
+        host: normalizedHost,
         models: data.models || [],
       };
     }
-    return { online: false, latencyMs: 0, host, models: [], error: `HTTP ${res.status}` };
+    return {
+      online: false,
+      latencyMs: 0,
+      host: normalizedHost,
+      models: [],
+      error: `HTTP ${res.status}`,
+    };
   } catch {
     return {
       online: false,
       latencyMs: 0,
-      host,
+      host: normalizedHost,
       models: [],
-      error: 'Ollama daemon not responding on ' + host,
+      error: `Ollama daemon not responding on ${normalizedHost}`,
     };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -73,7 +94,7 @@ You analyze provided documents, extract key insights, synthesize information, an
 You generate innovative product concepts, narratives, script outlines, and speculative scenarios with vivid imagination.`,
 
     chat: `You are ELYA AI, a sophisticated, privacy-conscious personal AI assistant combining local edge computing with cloud intelligence.
-Provide articulate, concise, and helpful answers. Formatted in clear Markdown.`
+Provide articulate, concise, and helpful answers. Formatted in clear Markdown.`,
   };
 
   const basePrompt = modePrompts[options.mode || 'chat'] || modePrompts.chat;
@@ -94,28 +115,40 @@ Provide articulate, concise, and helpful answers. Formatted in clear Markdown.`
   return sections.join('\n\n');
 }
 
+function safeWriteSSE(res: Response, payload: Record<string, unknown>) {
+  if (!res.writableEnded) {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  }
+}
+
 // Generate with Google Gemini using @google/genai SDK
 export async function streamGeminiChat(
   options: ChatRequestOptions,
   res: Response,
-  systemInstruction: string
+  systemInstruction: string,
+  onFirstChunk?: () => void
 ) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in the environment.');
   }
 
-  const ai = new GoogleGenAI();
-  // Map friendly model names or default to gemini-3.8-flash
-  let modelName = 'gemini-3.8-flash';
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  // Select valid Gemini model from supported catalog
+  let modelName = 'gemini-4-hydrogen';
   if (options.model.includes('3.1-flash-lite') || options.model.includes('lite')) {
     modelName = 'gemini-3.1-flash-lite';
-  } else if (options.model.includes('argon') || options.model.includes('pro')) {
-    modelName = 'gemini-4-argon';
   }
 
-  // Format messages for Gemini SDK
-  // Convert chat history
+  // Format conversation turns for Gemini SDK
   const contents = options.messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
@@ -123,47 +156,63 @@ export async function streamGeminiChat(
 
   const startTime = Date.now();
   let totalTokensEstimate = 0;
+  let notifiedFirst = false;
+
+  // Note: Do not pass temperature/topP/topK to gemini-4-hydrogen; use ThinkingLevel.LOW for snappy chat latency
+  const config: Record<string, unknown> = {
+    systemInstruction,
+  };
+  if (modelName === 'gemini-4-hydrogen') {
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+  }
 
   const responseStream = await ai.models.generateContentStream({
     model: modelName,
     contents,
-    config: {
-      systemInstruction,
-      temperature: options.temperature ?? 0.7,
-    },
+    config,
   });
 
   for await (const chunk of responseStream) {
+    if (res.writableEnded) break;
     const text = chunk.text;
     if (text) {
+      if (!notifiedFirst) {
+        notifiedFirst = true;
+        onFirstChunk?.();
+      }
       totalTokensEstimate += Math.ceil(text.length / 4);
-      res.write(`data: ${JSON.stringify({ text, done: false })}\n\n`);
+      safeWriteSSE(res, { text, done: false });
     }
   }
 
   const durationMs = Date.now() - startTime;
-  const tokensPerSec = durationMs > 0 ? ((totalTokensEstimate / (durationMs / 1000))).toFixed(1) : '35.0';
+  const tokensPerSec =
+    durationMs > 0 ? (totalTokensEstimate / (durationMs / 1000)).toFixed(1) : '35.0';
 
-  res.write(
-    `data: ${JSON.stringify({
-      done: true,
-      model: `${modelName} (Cloud Accelerated)`,
-      tokensCount: totalTokensEstimate,
-      tokensPerSecond: parseFloat(tokensPerSec),
-      inferenceTimeMs: durationMs,
-    })}\n\n`
-  );
-  res.end();
+  safeWriteSSE(res, {
+    done: true,
+    model: `${modelName} (Cloud Accelerated)`,
+    tokensCount: totalTokensEstimate,
+    tokensPerSecond: parseFloat(tokensPerSec),
+    inferenceTimeMs: durationMs,
+  });
+
+  if (!res.writableEnded) {
+    res.end();
+  }
 }
 
 // Stream with local Ollama
 export async function streamOllamaChat(
   options: ChatRequestOptions,
   res: Response,
-  systemInstruction: string
+  systemInstruction: string,
+  onFirstChunk?: () => void
 ) {
-  const host = options.ollamaHost || DEFAULT_OLLAMA_HOST;
+  const host = normalizeHostUrl(options.ollamaHost);
   const startTime = Date.now();
+  const controller = new AbortController();
+  const connectTimeout = setTimeout(() => controller.abort(), 3000);
 
   const formattedMessages = [
     { role: 'system', content: systemInstruction },
@@ -173,18 +222,24 @@ export async function streamOllamaChat(
     })),
   ];
 
-  const response = await fetch(`${host}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: options.model || 'llama3.1:8b',
-      messages: formattedMessages,
-      stream: true,
-      options: {
-        temperature: options.temperature ?? 0.7,
-      },
-    }),
-  });
+  let response: globalThis.Response;
+  try {
+    response = await fetch(`${host}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: options.model || 'llama3.1:8b',
+        messages: formattedMessages,
+        stream: true,
+        options: {
+          temperature: options.temperature ?? 0.7,
+        },
+      }),
+    });
+  } finally {
+    clearTimeout(connectTimeout);
+  }
 
   if (!response.ok || !response.body) {
     throw new Error(`Ollama returned status ${response.status}`);
@@ -192,68 +247,94 @@ export async function streamOllamaChat(
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let lineBuffer = '';
   let totalTokens = 0;
+  let notifiedFirst = false;
+
+  const processLine = (line: string): boolean => {
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        message?: { content: string };
+        done?: boolean;
+        eval_count?: number;
+        eval_duration?: number;
+      };
+
+      if (parsed.message?.content) {
+        if (!notifiedFirst) {
+          notifiedFirst = true;
+          onFirstChunk?.();
+        }
+        totalTokens++;
+        safeWriteSSE(res, {
+          text: parsed.message.content,
+          done: false,
+        });
+      }
+
+      if (parsed.done) {
+        const durationMs = Date.now() - startTime;
+        const tokensCount = parsed.eval_count || totalTokens;
+        const tokensPerSec =
+          parsed.eval_duration && parsed.eval_duration > 0
+            ? (tokensCount / (parsed.eval_duration / 1e9)).toFixed(1)
+            : (tokensCount / Math.max(durationMs / 1000, 0.05) || 28).toFixed(1);
+
+        safeWriteSSE(res, {
+          done: true,
+          model: `${options.model} (Ollama Local)`,
+          tokensCount,
+          tokensPerSecond: parseFloat(tokensPerSec),
+          inferenceTimeMs: durationMs,
+        });
+        if (!res.writableEnded) res.end();
+        return true;
+      }
+    } catch {
+      // Skip malformed line
+    }
+    return false;
+  };
 
   while (true) {
+    if (res.writableEnded) {
+      await reader.cancel().catch(() => {});
+      return;
+    }
     const { done, value } = await reader.read();
     if (done) break;
 
-    const chunk = decoder.decode(value, { stream: true });
-    const lines = chunk.split('\n').filter(Boolean);
+    lineBuffer += decoder.decode(value, { stream: true });
+    const lines = lineBuffer.split('\n');
+    lineBuffer = lines.pop() || '';
 
     for (const line of lines) {
-      try {
-        const parsed = JSON.parse(line) as {
-          message?: { content: string };
-          done?: boolean;
-          eval_count?: number;
-          eval_duration?: number;
-        };
-
-        if (parsed.message?.content) {
-          totalTokens++;
-          res.write(
-            `data: ${JSON.stringify({
-              text: parsed.message.content,
-              done: false,
-            })}\n\n`
-          );
-        }
-
-        if (parsed.done) {
-          const durationMs = Date.now() - startTime;
-          const tokensCount = parsed.eval_count || totalTokens;
-          const tokensPerSec =
-            parsed.eval_duration && parsed.eval_duration > 0
-              ? (tokensCount / (parsed.eval_duration / 1e9)).toFixed(1)
-              : ((tokensCount / (durationMs / 1000)) || 28).toFixed(1);
-
-          res.write(
-            `data: ${JSON.stringify({
-              done: true,
-              model: `${options.model} (Ollama Local)`,
-              tokensCount,
-              tokensPerSecond: parseFloat(tokensPerSec),
-              inferenceTimeMs: durationMs,
-            })}\n\n`
-          );
-          res.end();
-          return;
-        }
-      } catch {
-        // Skip malformed line
-      }
+      if (processLine(line)) return;
     }
   }
 
-  res.end();
+  if (lineBuffer.trim()) {
+    if (processLine(lineBuffer)) return;
+  }
+
+  if (!res.writableEnded) {
+    safeWriteSSE(res, {
+      done: true,
+      model: `${options.model} (Ollama Local)`,
+      tokensCount: totalTokens,
+      inferenceTimeMs: Date.now() - startTime,
+    });
+    res.end();
+  }
 }
 
-// Fallback high-fidelity response generator if both local Ollama and Gemini API key are offline
+// Fallback response generator if both local Ollama and Gemini API key are unavailable
 export async function streamSimulationChat(
   options: ChatRequestOptions,
   res: Response,
-  systemInstruction: string
+  _systemInstruction: string
 ) {
   const startTime = Date.now();
   const lastUserMsg = options.messages[options.messages.length - 1]?.content || 'Hello';
@@ -270,20 +351,21 @@ export async function streamSimulationChat(
 
   const words = reply.split(' ');
   for (let i = 0; i < words.length; i++) {
+    if (res.writableEnded) return;
     const chunk = (i === 0 ? '' : ' ') + words[i];
-    res.write(`data: ${JSON.stringify({ text: chunk, done: false })}\n\n`);
-    await new Promise(r => setTimeout(r, 25));
+    safeWriteSSE(res, { text: chunk, done: false });
+    await new Promise(r => setTimeout(r, 20));
   }
 
   const durationMs = Date.now() - startTime;
-  res.write(
-    `data: ${JSON.stringify({
-      done: true,
-      model: `${options.model} (ELYA Core Engine)`,
-      tokensCount: words.length * 2,
-      tokensPerSecond: 38.4,
-      inferenceTimeMs: durationMs,
-    })}\n\n`
-  );
-  res.end();
+  safeWriteSSE(res, {
+    done: true,
+    model: `${options.model} (ELYA Core Engine)`,
+    tokensCount: words.length * 2,
+    tokensPerSecond: 38.4,
+    inferenceTimeMs: durationMs,
+  });
+  if (!res.writableEnded) {
+    res.end();
+  }
 }

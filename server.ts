@@ -79,7 +79,7 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
     name,
     passwordHash,
     createdAt: new Date().toISOString(),
-    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`,
+    avatar: '/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png',
     preferredModel: 'llama3.1:8b',
     temperature: 0.7,
     customInstructions: '',
@@ -156,9 +156,8 @@ app.get('/api/models', async (req: Request, res: Response) => {
   ];
 
   const cloudCatalog = [
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', provider: 'cloud', size: 'Cloud Server', description: 'Ultra-low latency multimodal cloud model', recommended: true },
-    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', provider: 'cloud', size: 'Cloud Server', description: 'High-throughput lightweight model' },
-    { id: 'gemini-4-argon', name: 'Gemini 4 Argon', provider: 'cloud', size: 'Cloud Server', description: 'Maximum reasoning depth for complex architectures' },
+    { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'cloud', size: 'Cloud Server', description: 'Balanced reasoning and fast conversational cloud model', recommended: true },
+    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', provider: 'cloud', size: 'Cloud Server', description: 'High-throughput ultra-low-latency model' },
   ];
 
   // Mark which local models are physically pulled in Ollama
@@ -307,6 +306,43 @@ app.post('/api/messages', authMiddleware, (req: AuthRequest, res: Response) => {
   res.status(201).json({ message: newMsg });
 });
 
+app.patch('/api/messages/:id/feedback', authMiddleware, (req: AuthRequest, res: Response) => {
+  const { id } = req.params;
+  const { feedback } = req.body as { feedback?: 'like' | 'dislike' };
+  const msg = db.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ error: 'Message not found' });
+
+  const conv = db.conversations.find(c => c.id === msg.conversationId && c.userId === req.user!.id);
+  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+
+  msg.metadata = { ...msg.metadata, feedback };
+  db.save();
+  res.json({ message: msg });
+});
+
+app.delete('/api/conversations/:id/messages-after/:messageId', authMiddleware, (req: AuthRequest, res: Response) => {
+  const { id, messageId } = req.params;
+  const conv = db.conversations.find(c => c.id === id && c.userId === req.user!.id);
+  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+
+  const convMessages = db.messages
+    .filter(m => m.conversationId === id)
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  const targetIndex = convMessages.findIndex(m => m.id === messageId);
+  if (targetIndex === -1) return res.json({ success: true });
+
+  const idsToRemove = new Set(convMessages.slice(targetIndex + 1).map(m => m.id));
+  if (idsToRemove.size > 0) {
+    const remaining = db.messages.filter(m => !idsToRemove.has(m.id));
+    db.messages.length = 0;
+    db.messages.push(...remaining);
+    db.save();
+  }
+
+  res.json({ success: true });
+});
+
 // ==================== STREAMING CHAT (SSE) ====================
 app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) => {
   const {
@@ -348,35 +384,53 @@ app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) =>
   res.flushHeaders?.();
 
   const isCloudModel = model.startsWith('gemini') || model.includes('cloud');
+  let wroteContentChunks = false;
 
   if (isCloudModel) {
     try {
-      await streamGeminiChat(chatOptions, res, systemInstruction);
+      await streamGeminiChat(chatOptions, res, systemInstruction, () => {
+        wroteContentChunks = true;
+      });
       return;
     } catch (err: unknown) {
-      console.warn('[Gemini Stream Failed, fallback to simulation]:', err);
-      await streamSimulationChat(chatOptions, res, systemInstruction);
+      console.warn('[Gemini Stream Failed]:', err);
+      if (!wroteContentChunks && !res.writableEnded) {
+        await streamSimulationChat(chatOptions, res, systemInstruction);
+      } else if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ done: true, model: `${model} (Partial)` })}\n\n`);
+        res.end();
+      }
       return;
     }
   }
 
   // Model is Ollama local model
   try {
-    // Attempt local Ollama
-    await streamOllamaChat(chatOptions, res, systemInstruction);
+    await streamOllamaChat(chatOptions, res, systemInstruction, () => {
+      wroteContentChunks = true;
+    });
   } catch (ollamaErr: unknown) {
     console.log('[Ollama offline or failed, auto-failover to Gemini/Simulator]:', (ollamaErr as Error)?.message);
-    // Send a subtle notice event that cloud fallback is active
-    res.write(`data: ${JSON.stringify({ text: '', done: false, notice: 'Local Ollama not detected at ' + (ollamaHost || 'localhost:11434') + '. Routing via ELYA Cloud Engine.\n\n' })}\n\n`);
+    if (!wroteContentChunks && !res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ text: '', done: false, notice: `Local Ollama not detected at ${ollamaHost || '127.0.0.1:11434'}. Routing via ELYA Cloud Engine.` })}\n\n`);
+    }
 
     try {
-      if (process.env.GEMINI_API_KEY) {
-        await streamGeminiChat(chatOptions, res, systemInstruction);
-      } else {
+      if (process.env.GEMINI_API_KEY && !wroteContentChunks) {
+        await streamGeminiChat(chatOptions, res, systemInstruction, () => {
+          wroteContentChunks = true;
+        });
+      } else if (!wroteContentChunks && !res.writableEnded) {
         await streamSimulationChat(chatOptions, res, systemInstruction);
       }
-    } catch {
-      await streamSimulationChat(chatOptions, res, systemInstruction);
+    } catch (cloudErr: unknown) {
+      console.warn('[Cloud Failover Failed, switching to ELYA Core Engine]:', cloudErr);
+      if (!wroteContentChunks && !res.writableEnded) {
+        await streamSimulationChat(chatOptions, res, systemInstruction);
+      } else if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ done: true, model: `${model} (Partial)` })}\n\n`);
+        res.end();
+      }
     }
   }
 });
@@ -492,9 +546,9 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(__dirname, 'dist');
+    const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req: Request, res: Response) => {
+    app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

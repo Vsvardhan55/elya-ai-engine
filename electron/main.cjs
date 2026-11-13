@@ -16,7 +16,8 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#080a10',
-    title: 'ELYA AI - Personal Intelligence Platform',
+    title: 'ELYA AI - Elf Companion & Local LLM Platform',
+    icon: path.join(__dirname, '..', 'public', 'assets', 'aistudio', 'c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png'),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     frame: true,
     show: false,
@@ -84,8 +85,8 @@ function setupTray() {
 
   // If tray icon is available
   try {
-    tray = new Tray(path.join(__dirname, 'icon.png'));
-    tray.setToolTip('ELYA AI - Personal AI Platform');
+    tray = new Tray(path.join(__dirname, '..', 'public', 'assets', 'aistudio', 'c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png'));
+    tray.setToolTip('ELYA AI - Elf Companion');
     tray.setContextMenu(contextMenu);
     tray.on('click', () => {
       if (mainWindow) {

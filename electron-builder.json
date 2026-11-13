@@ -9,6 +9,7 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
+    "public/**/*",
     "data/**/*"
   ],
   "mac": {

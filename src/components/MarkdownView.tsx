@@ -6,7 +6,6 @@ interface MarkdownViewProps {
 }
 
 export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
-  // Parse markdown content into structured blocks (code blocks, headings, lists, paragraphs)
   const renderFormattedContent = () => {
     const parts: React.ReactNode[] = [];
     const lines = content.split('\n');
@@ -17,7 +16,6 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
-      // Code block start or end
       if (line.startsWith('```')) {
         if (!inCodeBlock) {
           inCodeBlock = true;
@@ -43,10 +41,9 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
         continue;
       }
 
-      // Headings
       if (line.startsWith('### ')) {
         parts.push(
-          <h3 key={`h3-${i}`} className="text-lg font-semibold text-neutral-100 mt-4 mb-2 tracking-tight">
+          <h3 key={`h3-${i}`} className="text-lg font-extrabold text-blue-300 mt-4 mb-2 tracking-tight">
             {formatInline(line.slice(4))}
           </h3>
         );
@@ -54,7 +51,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
       }
       if (line.startsWith('## ')) {
         parts.push(
-          <h2 key={`h2-${i}`} className="text-xl font-bold text-neutral-100 mt-5 mb-2.5 tracking-tight border-b border-neutral-800/80 pb-1.5">
+          <h2 key={`h2-${i}`} className="text-xl font-black text-white mt-5 mb-2.5 tracking-tight border-b border-edge pb-1.5">
             {formatInline(line.slice(3))}
           </h2>
         );
@@ -62,40 +59,37 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
       }
       if (line.startsWith('# ')) {
         parts.push(
-          <h1 key={`h1-${i}`} className="text-2xl font-extrabold text-neutral-50 mt-6 mb-3 tracking-tight">
+          <h1 key={`h1-${i}`} className="text-2xl font-black text-violet-300 mt-6 mb-3 tracking-tight">
             {formatInline(line.slice(2))}
           </h1>
         );
         continue;
       }
 
-      // Blockquote
       if (line.startsWith('> ')) {
         parts.push(
-          <blockquote key={`quote-${i}`} className="border-l-2 border-cyan-500/60 pl-3.5 my-2.5 text-neutral-300 italic bg-neutral-900/40 py-1 rounded-r">
+          <blockquote key={`quote-${i}`} className="border-l-2 border-violet-400 pl-3.5 my-2.5 text-slate-200 italic bg-elevated/60 py-1.5 rounded-r">
             {formatInline(line.slice(2))}
           </blockquote>
         );
         continue;
       }
 
-      // Unordered list item
       if (line.startsWith('- ') || line.startsWith('* ')) {
         parts.push(
-          <div key={`li-${i}`} className="flex items-start gap-2.5 my-1 text-neutral-200">
-            <span className="text-cyan-400 font-bold mt-0.5 select-none text-sm">▪</span>
+          <div key={`li-${i}`} className="flex items-start gap-2.5 my-1 text-slate-100">
+            <span className="text-violet-400 font-bold mt-0.5 select-none text-sm">▪</span>
             <span className="flex-1 leading-relaxed">{formatInline(line.slice(2))}</span>
           </div>
         );
         continue;
       }
 
-      // Numbered list item
       const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
       if (numMatch) {
         parts.push(
-          <div key={`oli-${i}`} className="flex items-start gap-2.5 my-1 text-neutral-200">
-            <span className="text-cyan-400/90 font-mono text-xs mt-1 select-none font-semibold w-5 text-right">
+          <div key={`oli-${i}`} className="flex items-start gap-2.5 my-1 text-slate-100">
+            <span className="text-emerald-400 font-mono text-xs mt-1 select-none font-bold w-5 text-right">
               {numMatch[1]}.
             </span>
             <span className="flex-1 leading-relaxed">{formatInline(numMatch[2])}</span>
@@ -104,21 +98,18 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
         continue;
       }
 
-      // Empty line
       if (line.trim() === '') {
         parts.push(<div key={`empty-${i}`} className="h-2" />);
         continue;
       }
 
-      // Standard paragraph
       parts.push(
-        <p key={`p-${i}`} className="my-1.5 leading-relaxed text-neutral-200">
+        <p key={`p-${i}`} className="my-1.5 leading-relaxed text-slate-100">
           {formatInline(line)}
         </p>
       );
     }
 
-    // Unclosed code block fallback
     if (inCodeBlock && codeBuffer.length > 0) {
       parts.push(
         <CodeBlock
@@ -135,20 +126,18 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
   return <div className="space-y-1 text-[15px]">{renderFormattedContent()}</div>;
 };
 
-// Inline formatter for bold, italic, inline code, and links
 function formatInline(text: string): React.ReactNode {
   const tokens: React.ReactNode[] = [];
   let remaining = text;
   let keyIndex = 0;
 
   while (remaining.length > 0) {
-    // Inline code `code`
     const codeMatch = remaining.match(/^`([^`]+)`/);
     if (codeMatch) {
       tokens.push(
         <code
           key={`inline-code-${keyIndex++}`}
-          className="px-1.5 py-0.5 text-[13px] bg-neutral-900 border border-neutral-800 rounded font-mono text-cyan-300 font-medium select-text"
+          className="px-1.5 py-0.5 text-[13px] bg-canvas border border-edge rounded font-mono text-violet-300 font-semibold select-text"
         >
           {codeMatch[1]}
         </code>
@@ -157,11 +146,10 @@ function formatInline(text: string): React.ReactNode {
       continue;
     }
 
-    // Bold **text**
     const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
     if (boldMatch) {
       tokens.push(
-        <strong key={`bold-${keyIndex++}`} className="font-semibold text-neutral-100">
+        <strong key={`bold-${keyIndex++}`} className="font-extrabold text-white">
           {boldMatch[1]}
         </strong>
       );
@@ -169,11 +157,10 @@ function formatInline(text: string): React.ReactNode {
       continue;
     }
 
-    // Italic *text*
     const italicMatch = remaining.match(/^\*([^*]+)\*/);
     if (italicMatch) {
       tokens.push(
-        <em key={`italic-${keyIndex++}`} className="italic text-neutral-300">
+        <em key={`italic-${keyIndex++}`} className="italic text-blue-200">
           {italicMatch[1]}
         </em>
       );
@@ -181,11 +168,13 @@ function formatInline(text: string): React.ReactNode {
       continue;
     }
 
-    // Normal text chunk
     const nextSpecial = remaining.search(/[`*]/);
     if (nextSpecial === -1) {
       tokens.push(remaining);
       break;
+    } else if (nextSpecial === 0) {
+      tokens.push(remaining[0]);
+      remaining = remaining.slice(1);
     } else {
       tokens.push(remaining.slice(0, nextSpecial));
       remaining = remaining.slice(nextSpecial);
@@ -195,7 +184,6 @@ function formatInline(text: string): React.ReactNode {
   return <>{tokens}</>;
 }
 
-// Interactive Code Block Component with Copy, Run simulator, and line numbers
 interface CodeBlockProps {
   code: string;
   language: string;
@@ -207,7 +195,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ code, language }) => {
   const [runLogs, setRunLogs] = useState<string[]>([]);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(code);
+    navigator.clipboard?.writeText(code).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -226,44 +214,42 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ code, language }) => {
   const lines = code.split('\n');
 
   return (
-    <div className="my-3.5 rounded-lg overflow-hidden border border-neutral-800 bg-[#0b0e14] shadow-lg">
-      {/* Code Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 bg-neutral-900/90 border-b border-neutral-800 text-xs text-neutral-400">
+    <div className="my-3.5 rounded-xl overflow-hidden border border-edge bg-canvas shadow-lg">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-surface border-b border-edge text-xs text-slate-400">
         <div className="flex items-center gap-2">
-          <Code2 className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="font-mono text-neutral-300 uppercase text-[11px] font-semibold tracking-wider">
+          <Code2 className="w-3.5 h-3.5 text-violet-400" />
+          <span className="font-mono text-blue-300 uppercase text-[11px] font-bold tracking-wider">
             {language}
           </span>
-          <span className="text-neutral-600">·</span>
-          <span className="text-neutral-500 text-[11px]">{lines.length} lines</span>
+          <span className="text-slate-600">·</span>
+          <span className="text-slate-400 text-[11px]">{lines.length} lines</span>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Run button for runnable scripts */}
           {['javascript', 'typescript', 'js', 'ts', 'python', 'py', 'sh', 'bash'].includes(language.toLowerCase()) && (
             <button
               onClick={handleRun}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-950/40 hover:bg-cyan-900/50 text-cyan-300 border border-cyan-800/50 text-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 text-xs font-bold transition-colors cursor-pointer"
               title="Test code execution in sandbox"
             >
-              <Play className="w-3 h-3 text-cyan-400 fill-cyan-400" />
+              <Play className="w-3 h-3 fill-current" />
               <span>Run</span>
             </button>
           )}
 
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 px-2.5 py-1 rounded bg-neutral-800/80 hover:bg-neutral-800 text-neutral-300 text-xs transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 rounded bg-elevated hover:bg-hover text-slate-200 border border-edge text-xs font-semibold transition-colors cursor-pointer"
             title="Copy code to clipboard"
           >
             {copied ? (
               <>
                 <Check className="w-3 h-3 text-emerald-400" />
-                <span className="text-emerald-400 font-medium">Copied!</span>
+                <span className="text-emerald-400">Copied!</span>
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-neutral-400" />
+                <Copy className="w-3 h-3 text-blue-400" />
                 <span>Copy</span>
               </>
             )}
@@ -271,17 +257,16 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ code, language }) => {
         </div>
       </div>
 
-      {/* Code Editor Body */}
       <div className="p-3.5 overflow-x-auto text-[13px] font-mono leading-relaxed select-text">
         <table className="w-full border-collapse">
           <tbody>
             {lines.map((codeLine, idx) => (
-              <tr key={idx} className="hover:bg-neutral-900/40 transition-colors">
-                <td className="w-10 pr-3 text-right select-none text-neutral-600 text-xs font-mono align-top py-0.5">
+              <tr key={idx} className="hover:bg-elevated/40 transition-colors">
+                <td className="w-10 pr-3 text-right select-none text-slate-500 text-xs font-mono align-top py-0.5">
                   {idx + 1}
                 </td>
-                <td className="text-neutral-200 py-0.5 whitespace-pre font-mono">
-                  {highlightSyntax(codeLine, language)}
+                <td className="text-slate-100 py-0.5 whitespace-pre font-mono">
+                  {highlightSyntax(codeLine)}
                 </td>
               </tr>
             ))}
@@ -289,24 +274,23 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ code, language }) => {
         </table>
       </div>
 
-      {/* Sandbox Output Window */}
       {showRunOutput && (
-        <div className="bg-neutral-950 border-t border-neutral-800 p-3 text-xs font-mono">
-          <div className="flex items-center justify-between text-neutral-400 mb-1.5 pb-1 border-b border-neutral-850">
-            <div className="flex items-center gap-1.5 text-cyan-400">
+        <div className="bg-surface border-t border-edge p-3 text-xs font-mono">
+          <div className="flex items-center justify-between text-slate-400 mb-1.5 pb-1 border-b border-edge">
+            <div className="flex items-center gap-1.5 text-emerald-400">
               <Terminal className="w-3.5 h-3.5" />
               <span className="font-semibold">Sandbox Execution Log</span>
             </div>
             <button
               onClick={() => setShowRunOutput(false)}
-              className="text-neutral-500 hover:text-neutral-300 text-[11px]"
+              className="text-slate-400 hover:text-violet-300 text-[11px] cursor-pointer"
             >
               Close
             </button>
           </div>
-          <div className="space-y-0.5 text-neutral-300">
+          <div className="space-y-0.5 text-slate-300">
             {runLogs.map((log, index) => (
-              <div key={index} className={log.startsWith('>') ? 'text-emerald-400 font-semibold' : 'text-neutral-400'}>
+              <div key={index} className={log.startsWith('>') ? 'text-violet-300 font-semibold' : 'text-slate-400'}>
                 {log}
               </div>
             ))}
@@ -317,23 +301,25 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ code, language }) => {
   );
 };
 
-// Syntax high-contrast tokenizer
-function highlightSyntax(line: string, _language: string): React.ReactNode {
-  // Regex keywords for TS/JS/Python/Bash
-  const keywordRegex = /\b(const|let|var|function|return|import|export|from|class|extends|interface|type|async|await|if|else|for|while|try|catch|def|print|True|False|None)\b/g;
-  const stringRegex = /(["'`].*?["'`])/g;
-  const commentRegex = /(\/\/.*|#.*)/g;
+const KEYWORD_SPLIT_RE = /\b(const|let|var|function|return|import|export|from|class|extends|interface|type|async|await|if|else|for|while|try|catch|def|print|True|False|None)\b/g;
+const KEYWORD_MATCH_RE = /^(const|let|var|function|return|import|export|from|class|extends|interface|type|async|await|if|else|for|while|try|catch|def|print|True|False|None)$/;
+const STRING_SPLIT_RE = /(["'`][^"'`]*["'`])/g;
+const COMMENT_LINE_RE = /^\s*(\/\/|#)/;
 
-  if (commentRegex.test(line)) {
-    return <span className="text-neutral-500 italic">{line}</span>;
+function highlightSyntax(line: string): React.ReactNode {
+  if (COMMENT_LINE_RE.test(line)) {
+    return <span className="text-slate-500 italic">{line}</span>;
   }
 
-  // Split and style
-  const parts = line.split(stringRegex);
+  const parts = line.split(STRING_SPLIT_RE);
   return (
     <>
       {parts.map((part, pIdx) => {
-        if (part.startsWith('"') || part.startsWith("'") || part.startsWith('`')) {
+        if (
+          (part.startsWith('"') && part.endsWith('"')) ||
+          (part.startsWith("'") && part.endsWith("'")) ||
+          (part.startsWith('`') && part.endsWith('`'))
+        ) {
           return (
             <span key={pIdx} className="text-emerald-300">
               {part}
@@ -341,13 +327,13 @@ function highlightSyntax(line: string, _language: string): React.ReactNode {
           );
         }
 
-        const subparts = part.split(keywordRegex);
+        const subparts = part.split(KEYWORD_SPLIT_RE);
         return (
           <span key={pIdx}>
             {subparts.map((sub, sIdx) => {
-              if (keywordRegex.test(sub)) {
+              if (KEYWORD_MATCH_RE.test(sub)) {
                 return (
-                  <span key={sIdx} className="text-cyan-400 font-semibold">
+                  <span key={sIdx} className="text-blue-400 font-semibold">
                     {sub}
                   </span>
                 );
