@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { User } from '../types';
 import { api } from '../services/api';
+import { ElyaMascot } from './ElyaMascot';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -80,11 +81,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Brand Heading */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center p-[2px] rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 shadow-lg mb-1">
-            <img
-              src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-              alt="ELYA AI Mascot"
-              className="w-16 h-16 rounded-full object-cover bg-surface"
+          <div className="flex justify-center mb-1">
+            <ElyaMascot
+              expression={error ? 'crying' : isRegister ? 'excited' : 'waving'}
+              size={84}
+              animated
+              priority
             />
           </div>
           <h2 className="text-xl font-extrabold text-slate-100">

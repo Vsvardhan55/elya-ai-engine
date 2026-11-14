@@ -20,9 +20,10 @@ try:
     import sounddevice as sd
     import pyttsx3
     import requests
-except ImportError:
-    print("[ELYA Voice] Notice: Missing some optional Python voice dependencies.")
+except ImportError as missing_err:
+    print(f"[ELYA Voice] Optional Python voice dependency unavailable: {missing_err}")
     print("[ELYA Voice] Run: pip install -r voice_service/requirements.txt")
+    sys.exit(0)
 
 # Configuration
 ELYA_SERVER_URL = os.environ.get("ELYA_SERVER_URL", "http://localhost:3000")

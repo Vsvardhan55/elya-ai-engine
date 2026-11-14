@@ -18,7 +18,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { AssistantMode, ModelInfo, User } from '../types';
-import { ElyaMascot } from './ElyaMascot';
+import { ElyaMascot, ElyaExpression } from './ElyaMascot';
 
 interface NavbarProps {
   user: User | null;
@@ -37,6 +37,7 @@ interface NavbarProps {
   onLogout: () => void;
   memoryCount: number;
   documentCount: number;
+  mascotExpression?: ElyaExpression;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -56,6 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   memoryCount,
   documentCount,
+  mascotExpression = 'happy',
 }) => {
   const [profileDropdownOpen, setProfileDropdownOpen] = React.useState(false);
   const currentModelInfo = models.find(m => m.id === activeModel);
@@ -84,7 +86,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="flex items-center gap-2.5 group cursor-pointer" onClick={() => onSelectMode('chat')}>
           <div className="relative shrink-0">
-            <ElyaMascot size="sm" />
+            <ElyaMascot
+              expression={mascotExpression}
+              size={36}
+              variant="badge"
+              animated
+              priority
+            />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-surface pointer-events-none" />
           </div>
           <div className="flex flex-col">

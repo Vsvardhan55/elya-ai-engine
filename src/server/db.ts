@@ -70,7 +70,9 @@ interface DatabaseSchema {
   documents: DocumentItem[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.ELYA_DATA_DIR
+  ? path.resolve(process.env.ELYA_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'elya_db.json');
 
 // Ensure data folder exists

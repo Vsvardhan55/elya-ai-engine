@@ -1,119 +1,287 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useMemo } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
-interface ElyaMascotProps {
-  size?: 'sm' | 'md' | 'lg';
+export type ElyaExpression =
+  | 'happy'
+  | 'excited'
+  | 'sleepy'
+  | 'surprised'
+  | 'thinking'
+  | 'crying'
+  | 'laughing'
+  | 'waving';
+
+export interface ElyaMascotProps {
+  expression?: ElyaExpression;
+  size?: number | 'sm' | 'md' | 'lg';
+  animated?: boolean;
+  variant?: 'sticker' | 'badge';
   isStreaming?: boolean;
+  priority?: boolean;
+  onClick?: () => void;
+  title?: string;
   className?: string;
 }
 
-const SIZE_CLASSES: Record<NonNullable<ElyaMascotProps['size']>, string> = {
-  sm: 'w-9 h-9 p-[1.5px]',
-  md: 'w-16 h-16 p-[2px]',
-  lg: 'w-28 h-28 sm:w-32 sm:h-32 p-1',
+const EXPRESSION_META: Record<
+  ElyaExpression,
+  { src: string; alt: string; glow: string }
+> = {
+  happy: {
+    src: '/assets/mascot/happy.png',
+    alt: 'ELYA AI elf mascot smiling happily',
+    glow: 'from-[#268CFF]/35 via-[#55DFFF]/25 to-[#B9A7FF]/30',
+  },
+  excited: {
+    src: '/assets/mascot/excited.png',
+    alt: 'ELYA AI elf mascot looking excited with sparkling eyes',
+    glow: 'from-[#55DFFF]/40 via-[#268CFF]/35 to-[#B9A7FF]/35',
+  },
+  sleepy: {
+    src: '/assets/mascot/sleepy.png',
+    alt: 'ELYA AI elf mascot yawning sleepily during idle state',
+    glow: 'from-[#B9A7FF]/30 via-[#080F2B]/40 to-[#268CFF]/25',
+  },
+  surprised: {
+    src: '/assets/mascot/surprised.png',
+    alt: 'ELYA AI elf mascot looking pleasantly surprised',
+    glow: 'from-[#B9A7FF]/40 via-[#55DFFF]/30 to-[#268CFF]/35',
+  },
+  thinking: {
+    src: '/assets/mascot/thinking.png',
+    alt: 'ELYA AI elf mascot thinking deeply while processing your request',
+    glow: 'from-[#268CFF]/40 via-[#B9A7FF]/30 to-[#55DFFF]/30',
+  },
+  crying: {
+    src: '/assets/mascot/crying.png',
+    alt: 'ELYA AI elf mascot looking sympathetic after an error',
+    glow: 'from-[#B9A7FF]/30 via-[#268CFF]/25 to-[#55DFFF]/20',
+  },
+  laughing: {
+    src: '/assets/mascot/laughing.png',
+    alt: 'ELYA AI elf mascot laughing cheerfully',
+    glow: 'from-[#55DFFF]/40 via-[#B9A7FF]/35 to-[#268CFF]/35',
+  },
+  waving: {
+    src: '/assets/mascot/waving.png',
+    alt: 'ELYA AI elf mascot waving warmly to welcome you',
+    glow: 'from-[#268CFF]/40 via-[#55DFFF]/35 to-[#B9A7FF]/30',
+  },
 };
 
+function resolvePixelSize(size: ElyaMascotProps['size']): number {
+  if (typeof size === 'number' && Number.isFinite(size)) {
+    return Math.max(24, size);
+  }
+  switch (size) {
+    case 'sm':
+      return 38;
+    case 'md':
+      return 72;
+    case 'lg':
+    default:
+      return 128;
+  }
+}
+
 export const ElyaMascot: React.FC<ElyaMascotProps> = ({
-  size = 'lg',
+  expression,
+  size = 120,
+  animated = true,
+  variant = 'sticker',
   isStreaming = false,
+  priority = false,
+  onClick,
+  title,
   className = '',
 }) => {
-  const floatAmplitude = size === 'sm' ? -2.5 : size === 'md' ? -4 : -7;
-  const floatDuration = size === 'sm' ? 3.2 : 3.8;
-  const showDetailGlow = size !== 'sm';
+  const prefersReducedMotion = useReducedMotion();
+  const activeExpression: ElyaExpression = expression ?? (isStreaming ? 'thinking' : 'happy');
+  const px = resolvePixelSize(size);
+  const shouldAnimate = Boolean(animated && !prefersReducedMotion);
+  const meta = EXPRESSION_META[activeExpression];
+
+  const floatAnim = useMemo(() => {
+    if (!shouldAnimate) return undefined;
+    const amp = px <= 48 ? -2 : px <= 84 ? -4 : -7;
+
+    switch (activeExpression) {
+      case 'excited':
+        return {
+          y: [0, amp * 1.25, 0, amp * 0.65, 0],
+          scale: [1, 1.04, 1, 1.02, 1],
+          transition: { duration: 1.5, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'sleepy':
+        return {
+          y: [0, amp * 0.45, 0],
+          rotate: [-1.2, 1.2, -1.2],
+          opacity: [0.92, 1, 0.92],
+          transition: { duration: 4.8, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'thinking':
+        return {
+          y: [0, amp * 0.7, 0],
+          rotate: [0, -1.5, 0, 1.2, 0],
+          transition: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'crying':
+        return {
+          x: [-1.5, 1.5, -1.5],
+          y: [0, amp * 0.35, 0],
+          transition: { duration: 2.2, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'laughing':
+        return {
+          y: [0, amp * 0.9, 0, amp * 0.6, 0],
+          rotate: [-1.8, 1.8, -1.8],
+          transition: { duration: 1.3, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'surprised':
+        return {
+          y: [0, amp * 0.75, 0],
+          scale: [1, 1.03, 1],
+          transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+      case 'waving':
+      case 'happy':
+      default:
+        return {
+          y: [0, amp, 0],
+          rotate: px >= 96 ? [0, 1.2, 0, -1.2, 0] : [0, 0.8, 0, -0.8, 0],
+          transition: { duration: 3.4, repeat: Infinity, ease: 'easeInOut' as const },
+        };
+    }
+  }, [shouldAnimate, activeExpression, px]);
+
+  // Show gentle blink sheen only on larger sticker views where eyes are open
+  const canBlink =
+    shouldAnimate &&
+    px >= 96 &&
+    variant === 'sticker' &&
+    (activeExpression === 'happy' ||
+      activeExpression === 'excited' ||
+      activeExpression === 'thinking' ||
+      activeExpression === 'surprised');
+
+  const glowVisible = px >= 56;
+  const WrapperTag = onClick ? 'button' : 'div';
 
   return (
-    <motion.div
-      className={`relative inline-flex items-center justify-center select-none ${className}`}
-      animate={{
-        y: [0, floatAmplitude, 0],
-        rotate: size === 'lg' ? [0, 1.2, 0, -1.2, 0] : [0, 0.8, 0, -0.8, 0],
-      }}
-      transition={{
-        duration: floatDuration,
-        repeat: Infinity,
-        ease: 'easeInOut',
-      }}
-      whileHover={{ scale: 1.06 }}
+    <WrapperTag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      title={title}
+      aria-label={onClick ? title || meta.alt : undefined}
+      style={{ width: px, height: px }}
+      className={`relative inline-flex items-center justify-center shrink-0 select-none ${
+        onClick
+          ? 'cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55DFFF]/80'
+          : ''
+      } ${className}`}
     >
-      {/* Subtle ambient starlight halo behind the mascot */}
-      {showDetailGlow && (
+      {/* Ambient Elya Blue / Cyan / Lavender Halo */}
+      {glowVisible && (
         <motion.div
           aria-hidden="true"
-          className="absolute inset-0 rounded-full bg-gradient-to-tr from-violet-500/35 via-emerald-400/25 to-blue-500/35 blur-xl pointer-events-none"
-          animate={{
-            scale: isStreaming ? [1, 1.18, 1] : [0.96, 1.08, 0.96],
-            opacity: isStreaming ? [0.6, 0.95, 0.6] : [0.45, 0.75, 0.45],
-          }}
-          transition={{
-            duration: isStreaming ? 1.6 : 3.4,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
+          className={`absolute inset-1 rounded-full bg-gradient-to-tr ${meta.glow} blur-xl pointer-events-none`}
+          animate={
+            shouldAnimate
+              ? {
+                  scale: isStreaming || activeExpression === 'thinking' ? [0.95, 1.15, 0.95] : [0.92, 1.06, 0.92],
+                  opacity: activeExpression === 'sleepy' ? [0.3, 0.55, 0.3] : [0.45, 0.78, 0.45],
+                }
+              : undefined
+          }
+          transition={{ duration: activeExpression === 'thinking' ? 1.8 : 3.2, repeat: Infinity, ease: 'easeInOut' }}
         />
       )}
 
-      {/* Tri-color luminous circular frame */}
-      <div
-        className={`relative rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 shadow-xl ${SIZE_CLASSES[size]}`}
-      >
-        <div className="relative w-full h-full rounded-full overflow-hidden bg-surface">
-          <img
-            src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-            alt="ELYA AI Cute Elf Mascot"
-            className="w-full h-full object-cover"
-            draggable={false}
-          />
+      {/* Badge frame mode for compact navbar/avatar slots */}
+      {variant === 'badge' ? (
+        <motion.div
+          className="relative w-full h-full rounded-full p-[1.5px] bg-gradient-to-tr from-[#268CFF] via-[#55DFFF] to-[#B9A7FF] shadow-md overflow-hidden"
+          animate={floatAnim}
+          whileHover={shouldAnimate ? { scale: 1.07 } : undefined}
+        >
+          <div className="w-full h-full rounded-full bg-[#080F2B] overflow-hidden flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.img
+                key={activeExpression}
+                src={meta.src}
+                alt={meta.alt}
+                width={px}
+                height={px}
+                loading={priority ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+                initial={{ opacity: 0, scale: 0.88 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+                className="w-full h-full object-contain"
+              />
+            </AnimatePresence>
+          </div>
+        </motion.div>
+      ) : (
+        /* Full transparent die-cut sticker mode preserving original proportions */
+        <motion.div
+          className="relative w-full h-full flex items-center justify-center"
+          animate={floatAnim}
+          whileHover={shouldAnimate ? { scale: 1.05 } : undefined}
+          whileTap={onClick && shouldAnimate ? { scale: 0.96 } : undefined}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeExpression}
+              initial={{ opacity: 0, scale: 0.9, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full h-full flex items-center justify-center"
+            >
+              <img
+                src={meta.src}
+                alt={meta.alt}
+                width={px}
+                height={px}
+                loading={priority ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+                className="w-full h-full object-contain drop-shadow-[0_8px_18px_rgba(38,140,255,0.28)]"
+              />
 
-          {/* Left Eye Blink Eyelid Overlay */}
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute rounded-[999px] bg-gradient-to-b from-[#d8e2ff] via-[#b8c6f6] to-[#6374b8] border-b-[1.5px] border-[#1c1638]"
-            style={{
-              left: '31.5%',
-              top: '49.5%',
-              width: '17%',
-              height: '15.5%',
-              rotate: '-16deg',
-              transformOrigin: 'top center',
-            }}
-            animate={{
-              scaleY: [0, 0, 1.05, 0, 0],
-              opacity: [0, 0, 0.96, 0, 0],
-            }}
-            transition={{
-              duration: 4.4,
-              repeat: Infinity,
-              times: [0, 0.9, 0.94, 0.98, 1],
-              ease: 'easeInOut',
-            }}
-          />
+              {/* Subtle starlight eye-twinkle / blink pulse */}
+              {canBlink && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[48%] left-[38%] right-[34%] h-[9%] rounded-full bg-gradient-to-b from-[#d8e7ff]/70 to-[#55DFFF]/20 blur-[2px]"
+                  animate={{ opacity: [0, 0, 0.7, 0, 0], scaleY: [0.2, 0.2, 1, 0.2, 0.2] }}
+                  transition={{
+                    duration: 4.5,
+                    repeat: Infinity,
+                    times: [0, 0.9, 0.94, 0.98, 1],
+                    ease: 'easeInOut',
+                  }}
+                />
+              )}
 
-          {/* Right Eye Blink Eyelid Overlay */}
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute rounded-[999px] bg-gradient-to-b from-[#d8e2ff] via-[#b8c6f6] to-[#6374b8] border-b-[1.5px] border-[#1c1638]"
-            style={{
-              left: '56.5%',
-              top: '39.5%',
-              width: '16.5%',
-              height: '15%',
-              rotate: '-18deg',
-              transformOrigin: 'top center',
-            }}
-            animate={{
-              scaleY: [0, 0, 1.05, 0, 0],
-              opacity: [0, 0, 0.96, 0, 0],
-            }}
-            transition={{
-              duration: 4.4,
-              repeat: Infinity,
-              times: [0, 0.9, 0.94, 0.98, 1],
-              ease: 'easeInOut',
-            }}
-          />
-        </div>
-      </div>
-    </motion.div>
+              {/* Subtle floating sleepy Zzz shimmer when in sleepy state */}
+              {shouldAnimate && activeExpression === 'sleepy' && px >= 80 && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[10%] right-[12%] text-[11px] font-bold text-[#55DFFF]"
+                  animate={{ y: [0, -8, -12], opacity: [0, 0.95, 0] }}
+                  transition={{ duration: 2.8, repeat: Infinity, ease: 'easeOut' }}
+                >
+                  zZz
+                </motion.span>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </WrapperTag>
   );
 };

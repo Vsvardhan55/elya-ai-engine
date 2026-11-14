@@ -18,6 +18,7 @@ import { MemoryModal } from './components/MemoryModal';
 import { ModelSettingsModal } from './components/ModelSettingsModal';
 import { AuthModal } from './components/AuthModal';
 import { DesktopGuideModal } from './components/DesktopGuideModal';
+import { ElyaExpression } from './components/ElyaMascot';
 
 export default function App() {
   // Authentication & User State
@@ -39,10 +40,13 @@ export default function App() {
   const [ollamaHost, setOllamaHost] = useState<string>('http://127.0.0.1:11434');
   const [temperature, setTemperature] = useState<number>(0.7);
 
-  // Streaming State
+  // Streaming & Mascot State
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [streamingContent, setStreamingContent] = useState<string>('');
   const [streamingNotice, setStreamingNotice] = useState<string>('');
+  const [streamError, setStreamError] = useState<string>('');
+  const [emptyViewKind, setEmptyViewKind] = useState<'welcome' | 'new-chat' | 'empty'>('welcome');
+  const [isIdle, setIsIdle] = useState<boolean>(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // UI & Modals State
@@ -55,6 +59,32 @@ export default function App() {
   const [isModelSettingsModalOpen, setIsModelSettingsModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isDesktopGuideModalOpen, setIsDesktopGuideModalOpen] = useState<boolean>(false);
+
+  // Lightweight user inactivity detection -> triggers Sleepy mascot after 45s idle
+  useEffect(() => {
+    if (isStreaming || isVoiceModalOpen) {
+      setIsIdle(false);
+      return;
+    }
+
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    const resetIdle = () => {
+      setIsIdle(false);
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        setIsIdle(true);
+      }, 45000);
+    };
+
+    resetIdle();
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'mousemove', 'touchstart'];
+    events.forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
+
+    return () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      events.forEach(ev => window.removeEventListener(ev, resetIdle));
+    };
+  }, [isStreaming, isVoiceModalOpen]);
 
   // Initial Load: User, Conversations, Models, Memories, Docs
   useEffect(() => {
@@ -127,6 +157,9 @@ export default function App() {
   // Handle creating new chat session
   const handleNewChat = useCallback(async () => {
     if (isStreaming) handleStopGeneration();
+    setStreamError('');
+    setStreamingNotice('');
+    setEmptyViewKind('new-chat');
     try {
       const newConv = await api.createConversation({
         title: 'New Conversation',
@@ -137,8 +170,9 @@ export default function App() {
       setActiveConversationId(newConv.id);
       setMessages([]);
       setAttachedDocument(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed creating conversation:', err);
+      setStreamError(err?.message || 'Unable to start a new conversation right now.');
     }
   }, [isStreaming, handleStopGeneration, activeModel, activeMode]);
 
@@ -166,14 +200,18 @@ export default function App() {
 
   const handleSelectConversation = async (id: string) => {
     if (isStreaming) handleStopGeneration();
+    setStreamError('');
+    setStreamingNotice('');
+    setEmptyViewKind('empty');
     setActiveConversationId(id);
     try {
       const data = await api.getConversation(id);
       setMessages(data.messages);
       if (data.conversation.mode) setActiveMode(data.conversation.mode);
       if (data.conversation.model) setActiveModel(data.conversation.model);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed loading conversation:', err);
+      setStreamError(err?.message || 'Failed loading conversation history.');
     }
   };
 
@@ -189,6 +227,7 @@ export default function App() {
         } else {
           setActiveConversationId(null);
           setMessages([]);
+          setEmptyViewKind('welcome');
         }
       }
     } catch (err) {
@@ -211,6 +250,7 @@ export default function App() {
       setConversations([]);
       setActiveConversationId(null);
       setMessages([]);
+      setEmptyViewKind('empty');
     } catch (err) {
       console.error('Failed clearing history:', err);
     }
@@ -265,6 +305,7 @@ export default function App() {
     setIsStreaming(true);
     setStreamingContent('');
     setStreamingNotice('');
+    setStreamError('');
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -330,7 +371,7 @@ export default function App() {
         setIsStreaming(false);
         abortControllerRef.current = null;
         console.error('Stream error:', error);
-        setStreamingNotice(`Error during generation: ${error.message}`);
+        setStreamError(error.message || 'I ran into an unexpected hiccup generating that reply.');
       },
       controller.signal,
       notice => setStreamingNotice(notice)
@@ -447,6 +488,19 @@ export default function App() {
   };
 
   const activeConv = conversations.find(c => c.id === activeConversationId) || null;
+  const mascotExpression: ElyaExpression = isStreaming
+    ? 'thinking'
+    : streamError
+      ? 'crying'
+      : isIdle
+        ? 'sleepy'
+        : messages.length === 0
+          ? emptyViewKind === 'new-chat'
+            ? 'excited'
+            : emptyViewKind === 'welcome'
+              ? 'waving'
+              : 'happy'
+          : 'happy';
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-slate-100 font-sans">
@@ -473,6 +527,7 @@ export default function App() {
         onLogout={handleLogout}
         memoryCount={memories.length}
         documentCount={documents.length}
+        mascotExpression={mascotExpression}
       />
 
       {/* Main Content Area (Sidebar + ChatArea) */}
@@ -498,6 +553,10 @@ export default function App() {
           isStreaming={isStreaming}
           streamingContent={streamingContent}
           streamingNotice={streamingNotice}
+          streamError={streamError}
+          onClearError={() => setStreamError('')}
+          emptyViewKind={emptyViewKind}
+          isIdle={isIdle}
           onSendMessage={handleSendMessage}
           onStopGeneration={handleStopGeneration}
           onRegenerate={handleRegenerate}

@@ -23,7 +23,34 @@ import {
 } from 'lucide-react';
 import { Message, Conversation, AssistantMode, ModelInfo, DocumentItem } from '../types';
 import { MarkdownView } from './MarkdownView';
-import { ElyaMascot } from './ElyaMascot';
+import { ElyaMascot, ElyaExpression } from './ElyaMascot';
+
+function inferAssistantExpression(message: Message): ElyaExpression {
+  const text = message.content.toLowerCase();
+  if (
+    message.metadata?.feedback === 'dislike' ||
+    text.includes('error during generation') ||
+    text.includes('connection interruption') ||
+    text.startsWith('error:')
+  ) {
+    return 'crying';
+  }
+  if (
+    /\b(haha|hehe|lol|lmao|joke|funny|hilarious|comedy|riddle|punchline|pun)\b/.test(text) ||
+    text.includes('😂') ||
+    text.includes('🤣') ||
+    text.includes('😄')
+  ) {
+    return 'laughing';
+  }
+  if (
+    /\b(unexpected|plot twist|fun fact|surprising|amazing fact|whoa|discovered|breakthrough)\b/.test(text) ||
+    text.includes('😲')
+  ) {
+    return 'surprised';
+  }
+  return 'happy';
+}
 
 interface ChatAreaProps {
   conversation: Conversation | null;
@@ -31,6 +58,10 @@ interface ChatAreaProps {
   isStreaming: boolean;
   streamingContent: string;
   streamingNotice: string;
+  streamError?: string;
+  onClearError?: () => void;
+  emptyViewKind?: 'welcome' | 'new-chat' | 'empty';
+  isIdle?: boolean;
   onSendMessage: (content: string) => void;
   onStopGeneration: () => void;
   onRegenerate: () => void;
@@ -53,6 +84,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   isStreaming,
   streamingContent,
   streamingNotice,
+  streamError = '',
+  onClearError,
+  emptyViewKind = 'welcome',
+  isIdle = false,
   onSendMessage,
   onStopGeneration,
   onRegenerate,
@@ -72,6 +107,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedThoughts, setExpandedThoughts] = useState<Record<string, boolean>>({});
+  const [funReaction, setFunReaction] = useState<ElyaExpression | null>(null);
+  const funTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -124,11 +161,22 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }
 
     return () => {
+      if (funTimerRef.current) clearTimeout(funTimerRef.current);
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     };
   }, []);
+
+  const triggerFunReaction = () => {
+    const reactions: ElyaExpression[] = ['laughing', 'excited', 'waving'];
+    const next = reactions.find(r => r !== funReaction) || 'laughing';
+    setFunReaction(next);
+    if (funTimerRef.current) clearTimeout(funTimerRef.current);
+    funTimerRef.current = setTimeout(() => {
+      setFunReaction(null);
+    }, 2600);
+  };
 
   const toggleVoiceDictation = () => {
     if (!speechRecognitionRef.current) {
@@ -241,28 +289,67 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       <div className="relative flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-6">
         {messages.length === 0 ? (
           <div className="max-w-3xl mx-auto py-8 space-y-8 animate-fadeIn">
-            {/* Hero Welcome Card */}
-            <div className="text-center space-y-3.5">
-              <div className="mb-1 flex justify-center">
-                <ElyaMascot size="lg" isStreaming={isStreaming} />
-              </div>
-              <div className="space-y-1">
-                <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-                  ELYA AI
-                </h1>
-                <p className="text-xs sm:text-sm font-bold text-violet-300 tracking-wide">
-                  Cute Elf Companion · Intelligent Assistant
-                </p>
-              </div>
-              <p className="text-slate-300 text-sm max-w-xl mx-auto leading-relaxed">
-                Personal intelligence platform powered by local <span className="text-emerald-300 font-bold">Ollama</span> models, seamless <span className="text-blue-300 font-bold">cloud</span> acceleration, and <span className="text-violet-300 font-bold">voice</span> interactivity.
-              </p>
+            {/* Hero Welcome / New Chat / Empty / Idle Card */}
+            {(() => {
+              const heroExpression: ElyaExpression = funReaction
+                ? funReaction
+                : streamError
+                  ? 'crying'
+                  : isStreaming
+                    ? 'thinking'
+                    : isIdle
+                      ? 'sleepy'
+                      : emptyViewKind === 'new-chat'
+                        ? 'excited'
+                        : emptyViewKind === 'welcome'
+                          ? 'waving'
+                          : 'happy';
 
-              {/* Engine Status Line (unboxed clean metadata bar) */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-surface border border-edge text-xs text-slate-300">
+              const heroSubtitle = funReaction === 'laughing'
+                ? 'Hehe! Ready whenever you want to brainstorm, code, or share a joke!'
+                : isIdle
+                  ? 'Resting quietly while idle — type or click anywhere to wake ELYA up.'
+                  : emptyViewKind === 'new-chat'
+                    ? 'Fresh conversation started! What shall we explore or build today?'
+                    : emptyViewKind === 'empty'
+                      ? 'Everything is clean and ready! Pick a starter prompt or ask ELYA anything.'
+                      : 'Hello there! I am ELYA, your elf AI companion powered by local Ollama, cloud acceleration, and voice.';
+
+              return (
+                <div className="text-center space-y-3.5">
+                  <div className="mb-1 flex justify-center">
+                    <div className="relative inline-flex flex-col items-center rounded-3xl bg-[#080F2B]/80 border border-[#268CFF]/25 px-6 pt-3 pb-2 shadow-[0_12px_40px_rgba(38,140,255,0.16)] backdrop-blur-md">
+                      <ElyaMascot
+                        expression={heroExpression}
+                        size={136}
+                        animated
+                        priority
+                        isStreaming={isStreaming}
+                        onClick={triggerFunReaction}
+                        title="Click ELYA to interact!"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                      ELYA AI
+                    </h1>
+                    <p className="text-xs sm:text-sm font-bold text-[#B9A7FF] tracking-wide">
+                      Cute Elf Companion · Intelligent Assistant
+                    </p>
+                  </div>
+                  <p className="text-slate-300 text-sm max-w-xl mx-auto leading-relaxed">
+                    {heroSubtitle}
+                  </p>
+                </div>
+              );
+            })()}
+            <div className="text-center">
+
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#080F2B] border border-edge text-xs text-slate-300">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    ollamaOnline ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400 animate-pulse'
+                    ollamaOnline ? 'bg-emerald-400 animate-pulse' : 'bg-[#55DFFF] animate-pulse'
                   }`}
                 />
                 <span className="font-mono">
@@ -274,7 +361,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 </span>
                 <button
                   onClick={onOpenModelSettings}
-                  className="text-violet-300 hover:underline font-bold ml-1 cursor-pointer"
+                  className="text-[#55DFFF] hover:underline font-bold ml-1 cursor-pointer"
                 >
                   Change
                 </button>
@@ -309,9 +396,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           </div>
         ) : (
           <div className="max-w-3xl mx-auto space-y-6">
-            {messages.map((message) => {
+            {messages.map((message, index) => {
               const isAssistant = message.role === 'assistant';
               const isSpeaking = speakingMessageId === message.id;
+              const isLastMessage = index === messages.length - 1;
+              const messageExpression: ElyaExpression = isAssistant
+                ? inferAssistantExpression(message)
+                : 'happy';
 
               return (
                 <div
@@ -319,11 +410,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   className={`flex gap-3.5 group ${isAssistant ? 'items-start' : 'items-start justify-end'}`}
                 >
                   {isAssistant && (
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 p-[1.5px] shrink-0 mt-0.5 shadow-md">
-                      <img
-                        src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-                        alt="ELYA AI"
-                        className="w-full h-full rounded-full object-cover bg-surface"
+                    <div className="shrink-0 mt-0.5">
+                      <ElyaMascot
+                        expression={
+                          isLastMessage && isIdle && !isStreaming
+                            ? 'sleepy'
+                            : messageExpression
+                        }
+                        size={44}
+                        animated={isLastMessage && !isStreaming}
+                        priority={isLastMessage}
                       />
                     </div>
                   )}
@@ -453,28 +549,62 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {/* Real-time Streaming Response Message */}
             {isStreaming && (
               <div className="flex gap-3.5 items-start">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-400 via-emerald-400 to-blue-500 p-[1.5px] shrink-0 mt-0.5 shadow-md animate-pulse">
-                  <img
-                    src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-                    alt="ELYA AI Streaming"
-                    className="w-full h-full rounded-full object-cover bg-surface"
+                <div className="shrink-0 mt-0.5">
+                  <ElyaMascot
+                    expression="thinking"
+                    size={52}
+                    animated
+                    isStreaming
+                    priority
                   />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <div className="p-4 rounded-2xl bg-surface border border-edge text-slate-100 shadow-sm relative">
+                  <div className="p-4 rounded-2xl bg-surface border border-[#268CFF]/35 text-slate-100 shadow-sm relative">
                     {streamingNotice && (
-                      <div className="mb-2 text-xs font-mono text-violet-300 flex items-center gap-1.5 bg-violet-500/10 p-2 rounded border border-violet-400/35">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <div className="mb-2 text-xs font-mono text-[#55DFFF] flex items-center gap-2 bg-[#080F2B] p-2 rounded-xl border border-[#268CFF]/35">
+                        <ElyaMascot expression="surprised" size={28} animated />
                         <span>{streamingNotice}</span>
                       </div>
                     )}
-                    <MarkdownView content={streamingContent || 'Thinking...'} />
-                    <span className="inline-block w-2 h-4 ml-1 bg-emerald-400 animate-pulse align-middle" />
+                    <MarkdownView content={streamingContent || 'ELYA is thinking through your request...'} />
+                    <span className="inline-block w-2 h-4 ml-1 bg-[#55DFFF] animate-pulse align-middle" />
                   </div>
                   <div className="flex items-center gap-2 text-xs text-slate-400 font-mono px-1">
-                    <span className="inline-block w-2 h-2 rounded-full bg-violet-400 animate-ping" />
-                    <span>Streaming inference from <strong className="text-blue-300">{currentModelInfo?.name || activeModel}</strong>...</span>
+                    <span className="inline-block w-2 h-2 rounded-full bg-[#268CFF] animate-ping" />
+                    <span>Thinking with <strong className="text-[#55DFFF]">{currentModelInfo?.name || activeModel}</strong>...</span>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Friendly Error Card with Crying Mascot */}
+            {streamError && !isStreaming && (
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#080F2B]/90 border border-[#B9A7FF]/40 shadow-lg animate-fadeIn">
+                <ElyaMascot expression="crying" size={64} animated priority />
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#B9A7FF]">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Oops, something interrupted that request</span>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed break-words">
+                    {streamError}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={onRegenerate}
+                    className="px-3 py-1.5 rounded-lg bg-[#268CFF] hover:bg-[#55DFFF] hover:text-[#080F2B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Try Again
+                  </button>
+                  {onClearError && (
+                    <button
+                      onClick={onClearError}
+                      className="px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-hover text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  )}
                 </div>
               </div>
             )}

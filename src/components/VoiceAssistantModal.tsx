@@ -6,6 +6,7 @@ import {
   X,
   Send,
 } from 'lucide-react';
+import { ElyaMascot, ElyaExpression } from './ElyaMascot';
 
 interface VoiceAssistantModalProps {
   isOpen: boolean;
@@ -342,16 +343,30 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
 
   if (!isOpen) return null;
 
+  const voiceExpression: ElyaExpression = isProcessing
+    ? 'thinking'
+    : wakeWordDetected
+      ? 'surprised'
+      : micError
+        ? 'crying'
+        : isSpeaking
+          ? 'happy'
+          : isListening
+            ? 'excited'
+            : 'waving';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-2xl animate-fadeIn select-none">
       <div className="relative w-full max-w-2xl bg-surface border border-edge rounded-3xl shadow-2xl overflow-hidden flex flex-col items-center">
         {/* Top Header Bar */}
         <div className="w-full flex items-center justify-between p-4 px-6 border-b border-edge">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-              alt="ELYA Voice"
-              className="w-7 h-7 rounded-full object-cover ring-1 ring-violet-400"
+            <ElyaMascot
+              expression={voiceExpression}
+              size={28}
+              variant="badge"
+              animated={false}
+              priority
             />
             <span className="font-extrabold text-sm tracking-wider text-slate-100 font-mono">
               ELYA VOICE ENGINE
@@ -383,17 +398,14 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
               onClick={() => (isListening ? stopVoice() : startMicrophone())}
               title="Click orb to toggle microphone"
             />
-            <img
-              src="/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png"
-              alt="ELYA AI Companion"
-              className={`pointer-events-none absolute w-24 h-24 rounded-full object-cover ring-2 transition-all duration-300 ${
-                isListening
-                  ? 'ring-emerald-400 scale-105 shadow-2xl'
-                  : isSpeaking
-                  ? 'ring-violet-400 scale-105 shadow-2xl'
-                  : 'ring-blue-400/70 opacity-95'
-              }`}
-            />
+            <div className="pointer-events-none absolute flex items-center justify-center">
+              <ElyaMascot
+                expression={voiceExpression}
+                size={104}
+                animated
+                priority
+              />
+            </div>
           </div>
 
           {wakeWordDetected && (

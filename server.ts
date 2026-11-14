@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
-import { createServer as createViteServer } from 'vite';
+import http from 'http';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import jwt from 'jsonwebtoken';
@@ -15,14 +16,40 @@ import {
   ChatRequestOptions,
 } from './src/server/ai.js';
 
+if (process.env.ELYA_ENV_PATH && fs.existsSync(process.env.ELYA_ENV_PATH)) {
+  dotenv.config({ path: process.env.ELYA_ENV_PATH });
+}
 dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+let currentDir = process.cwd();
+try {
+  if (typeof __dirname !== 'undefined') {
+    currentDir = __dirname;
+  } else if (import.meta && import.meta.url) {
+    currentDir = path.dirname(fileURLToPath(import.meta.url));
+  }
+} catch {
+  currentDir = process.cwd();
+}
+
+function getArgValue(flag: string): string | undefined {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && idx + 1 < process.argv.length) {
+    return process.argv[idx + 1];
+  }
+  const prefix = `${flag}=`;
+  const eqArg = process.argv.find(a => a.startsWith(prefix));
+  return eqArg ? eqArg.slice(prefix.length) : undefined;
+}
 
 const JWT_SECRET = process.env.JWT_SECRET || 'elya_ai_super_secret_jwt_key_2026';
-const PORT = parseInt(process.env.PORT || '3000', 10);
 const isProd = process.env.NODE_ENV === 'production';
+const cliPort = getArgValue('--port');
+const cliHost = getArgValue('--host') || (process.env.ELYA_ELECTRON === '1' ? '127.0.0.1' : '0.0.0.0');
+const PORT = parseInt(
+  cliPort || process.env.ELYA_PORT || (isProd ? process.env.PORT : process.env.APP_PORT) || '3000',
+  10
+);
 
 const app = express();
 app.use(express.json({ limit: '20mb' }));
@@ -539,23 +566,49 @@ app.get('/api/system/health', (req: Request, res: Response) => {
 
 // ==================== VITE & STATIC HANDLING ====================
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(process.cwd(), 'dist');
+    const distCandidates = [
+      process.env.ELYA_DIST_DIR,
+      process.resourcesPath ? path.resolve(process.resourcesPath, 'app.asar.unpacked', 'dist') : '',
+      currentDir,
+      path.resolve(currentDir, 'dist'),
+      path.resolve(process.cwd(), 'dist'),
+    ].filter((dir): dir is string => Boolean(dir));
+    const distPath =
+      distCandidates.find(dir => fs.existsSync(path.join(dir, 'index.html'))) ||
+      path.resolve(process.cwd(), 'dist');
+
     app.use(express.static(distPath));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[ELYA AI] Server online at http://0.0.0.0:${PORT}`);
+  httpServer.listen(PORT, cliHost, () => {
+    console.log(`[ELYA AI] Server online at http://${cliHost}:${PORT}`);
   });
+
+  const shutdown = () => {
+    httpServer.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1500).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-startServer();
+startServer().catch(err => {
+  console.error('[ELYA AI] Fatal server startup error:', err);
+  process.exit(1);
+});

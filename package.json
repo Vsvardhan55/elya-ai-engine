@@ -1,16 +1,23 @@
 {
-  "name": "react-example",
+  "name": "elya-ai",
+  "productName": "ELYA AI",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "ELYA AI - Personal AI Assistant & Local LLM Desktop Platform",
+  "author": "ELYA AI",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --platform=node --format=esm --outfile=dist/server.js",
+    "build": "vite build && esbuild server.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/server.js && esbuild server.ts --bundle --platform=node --format=cjs --external:vite --outfile=dist/server.cjs",
     "start": "node dist/server.js",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "node -e \"import('fs').then(({rmSync})=>['dist','dist-electron','server.js'].forEach(p=>rmSync(p,{recursive:true,force:true})))\"",
     "lint": "tsc --noEmit",
-    "electron": "electron electron/main.cjs"
+    "electron": "electron electron/main.cjs",
+    "electron:prod": "npm run build && electron electron/main.cjs --prod",
+    "package:win": "npm run build && electron-builder --win",
+    "package:win:dir": "npm run build && electron-builder --win --dir"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
@@ -31,14 +38,16 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

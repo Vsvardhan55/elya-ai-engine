@@ -3,17 +3,68 @@
   "appId": "ai.elya.desktop",
   "productName": "ELYA AI",
   "copyright": "Copyright © 2026 ELYA AI",
+  "asar": true,
+  "asarUnpack": [
+    "dist/**/*"
+  ],
   "directories": {
-    "output": "dist-electron"
+    "output": "dist-electron",
+    "buildResources": "build"
   },
   "files": [
     "dist/**/*",
     "electron/**/*",
     "public/**/*",
-    "data/**/*"
+    "package.json",
+    "!dist-electron/**/*",
+    "!voice_service/**/*",
+    "!data/**/*"
   ],
+  "extraResources": [
+    {
+      "from": "voice_service",
+      "to": "voice_service",
+      "filter": [
+        "**/*",
+        "!venv/**/*",
+        "!.venv/**/*",
+        "!__pycache__/**/*",
+        "!*.pyc"
+      ]
+    }
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "executableName": "ELYA AI",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "ELYA AI",
+    "uninstallDisplayName": "ELYA AI",
+    "runAfterFinish": true,
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico"
+  },
   "mac": {
+    "icon": "build/icon.png",
     "category": "public.app-category.productivity",
+    "darkModeSupport": true,
     "target": [
       {
         "target": "dmg",
@@ -23,25 +74,6 @@
         "target": "zip",
         "arch": ["x64", "arm64"]
       }
-    ],
-    "darkModeSupport": true
-  },
-  "win": {
-    "target": [
-      {
-        "target": "nsis",
-        "arch": ["x64"]
-      },
-      {
-        "target": "portable",
-        "arch": ["x64"]
-      }
     ]
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true
   }
 }

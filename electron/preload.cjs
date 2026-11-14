@@ -6,6 +6,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   getPlatform: () => ipcRenderer.invoke('elya:get-platform'),
   getVersion: () => ipcRenderer.invoke('elya:get-version'),
-  onNewChat: (callback) => ipcRenderer.on('elya:new-chat', callback),
-  onToggleVoice: (callback) => ipcRenderer.on('elya:toggle-voice', callback),
+  getVoiceServiceStatus: () => ipcRenderer.invoke('elya:get-voice-service-status'),
+  restartVoiceService: () => ipcRenderer.invoke('elya:restart-voice-service'),
+  onNewChat: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('elya:new-chat', listener);
+    return () => ipcRenderer.removeListener('elya:new-chat', listener);
+  },
+  onToggleVoice: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('elya:toggle-voice', listener);
+    return () => ipcRenderer.removeListener('elya:toggle-voice', listener);
+  },
 });
