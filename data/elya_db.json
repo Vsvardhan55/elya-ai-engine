@@ -1,0 +1,64 @@
+{
+  "users": [
+    {
+      "id": "usr_demo_001",
+      "email": "demo@elya.ai",
+      "name": "Alex Vance",
+      "passwordHash": "$2b$08$Dq15vI91Ajrsq5sSU7ogVuwiEGohN.vnALgRjr8NiJh8Qt8aV12gS",
+      "avatar": "/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png",
+      "createdAt": "2026-12-15T06:02:26.066Z",
+      "customInstructions": "Act as a senior software architect and tech executive. Provide concise, clean, well-formatted answers with production-grade code examples.",
+      "preferredModel": "gemini-4-hydrogen",
+      "temperature": 0.7
+    }
+  ],
+  "conversations": [
+    {
+      "id": "conv_welcome_001",
+      "userId": "usr_demo_001",
+      "title": "Getting Started with ELYA AI & Local Ollama",
+      "createdAt": "2026-12-15T05:02:26.067Z",
+      "updatedAt": "2026-12-15T06:18:09.437Z",
+      "model": "llama3.1:8b",
+      "mode": "coding"
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg_001",
+      "conversationId": "conv_welcome_001",
+      "role": "user",
+      "content": "Hi Elya! Can you explain your architecture and how you work with local Ollama models and voice?",
+      "createdAt": "2026-12-15T05:04:06.067Z"
+    },
+    {
+      "id": "msg_002",
+      "conversationId": "conv_welcome_001",
+      "role": "assistant",
+      "content": "Greetings! I am **ELYA AI**, your private, high-performance personal AI platform.\n\n### ⚡ Core Architecture\n\n1. **Local AI Engine**: Connected directly to your local **Ollama** runtime (`http://localhost:11434`), powering models like `llama3.1:8b`, `mistral:7b`, `gemma2:9b`, and `phi3:mini` with 100% data privacy.\n2. **Cloud Fallback**: Automated failover to Google Gemini (`gemini-4-hydrogen`) when you require hyperspeed inference or when local hardware is offline.\n3. **ELYA Voice**: J.A.R.V.I.S.-inspired voice assistant with live audio visualizer, Faster-Whisper transcription, and pyttsx3 speech synthesis.\n4. **Document Intelligence**: Upload PDFs, code files, and Markdown notes for instant semantic retrieval.\n5. **AI Memory**: Persistent user preferences with privacy control.\n\nHow may I assist your engineering workflow today?",
+      "createdAt": "2026-12-15T05:05:46.067Z",
+      "metadata": {
+        "model": "llama3.1:8b (Ollama Local)",
+        "tokensPerSecond": 42.5,
+        "tokensCount": 168,
+        "inferenceTimeMs": 820
+      }
+    },
+    {
+      "id": "msg_1797315453803_hkgl",
+      "conversationId": "conv_welcome_001",
+      "role": "user",
+      "content": "hi",
+      "createdAt": "2026-12-15T06:17:33.803Z"
+    },
+    {
+      "id": "msg_1797315489437_u56a",
+      "conversationId": "conv_welcome_001",
+      "role": "user",
+      "content": "hi",
+      "createdAt": "2026-12-15T06:18:09.437Z"
+    }
+  ],
+  "memories": [],
+  "documents": []
+}

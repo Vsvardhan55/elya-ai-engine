@@ -1,115 +1,110 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { Response } from 'express';
+
+export type ElyaMode = 'chat' | 'summarize' | 'explain' | 'translate' | 'write' | 'grammar' | 'ideas' | 'document';
 
 export interface ChatRequestOptions {
   messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
-  model: string;
-  mode?: 'chat' | 'coding' | 'writing' | 'learning' | 'document' | 'creative';
-  systemPrompt?: string;
+  mode?: ElyaMode;
   userInstructions?: string;
   memories?: string[];
   documentContext?: string;
-  temperature?: number;
-  ollamaHost?: string;
 }
 
-const DEFAULT_OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
-function normalizeHostUrl(rawHost?: string): string {
-  const candidate = (rawHost || DEFAULT_OLLAMA_HOST).trim().replace(/\/+$/, '');
-  const parsed = new URL(candidate);
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Invalid Ollama host protocol');
-  }
-  return parsed.origin;
+export interface FriendlyAiError {
+  code: 'MISSING_KEY' | 'INVALID_KEY' | 'QUOTA_EXCEEDED' | 'UNAVAILABLE';
+  message: string;
 }
 
-// Check Ollama connection
-export async function checkOllamaConnection(host: string = DEFAULT_OLLAMA_HOST) {
-  const startTime = Date.now();
-  let normalizedHost = DEFAULT_OLLAMA_HOST;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1800);
+export function classifyGeminiError(err: unknown): FriendlyAiError {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const lower = raw.toLowerCase();
 
-  try {
-    normalizedHost = normalizeHostUrl(host);
-    const res = await fetch(`${normalizedHost}/api/tags`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-
-    if (res.ok) {
-      const data = (await res.json()) as {
-        models?: Array<{ name: string; size: number; modified_at: string }>;
-      };
-      const latency = Date.now() - startTime;
-      return {
-        online: true,
-        latencyMs: latency,
-        host: normalizedHost,
-        models: data.models || [],
-      };
-    }
+  if (lower.includes('gemini_api_key is not configured') || lower.includes('missing api key')) {
     return {
-      online: false,
-      latencyMs: 0,
-      host: normalizedHost,
-      models: [],
-      error: `HTTP ${res.status}`,
+      code: 'MISSING_KEY',
+      message:
+        'ELYA is not connected to cloud AI yet because the server API key is missing. Please add GEMINI_API_KEY in Settings > Secrets.',
     };
-  } catch {
-    return {
-      online: false,
-      latencyMs: 0,
-      host: normalizedHost,
-      models: [],
-      error: `Ollama daemon not responding on ${normalizedHost}`,
-    };
-  } finally {
-    clearTimeout(timeout);
   }
+
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('permission_denied') ||
+    lower.includes('invalid api key') ||
+    lower.includes('401') ||
+    lower.includes('403')
+  ) {
+    return {
+      code: 'INVALID_KEY',
+      message:
+        'ELYA could not authenticate with the cloud AI key. Please check that your GEMINI_API_KEY in Settings > Secrets is valid.',
+    };
+  }
+
+  if (
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('429')
+  ) {
+    return {
+      code: 'QUOTA_EXCEEDED',
+      message:
+        'ELYA has reached the free cloud usage limit for now. Please wait a little while and try again.',
+    };
+  }
+
+  return {
+    code: 'UNAVAILABLE',
+    message: 'ELYA is temporarily unavailable. Please try again.',
+  };
 }
 
-// Build specialized system instructions based on assistant mode, user instructions, and memories
 export function buildSystemPrompt(options: ChatRequestOptions): string {
-  const modePrompts: Record<string, string> = {
-    coding: `You are ELYA AI - Advanced Coding Assistant.
-You specialize in software architecture, algorithms, debugging, refactoring, and code review.
-- Always provide production-grade, clean, maintainable code with clear explanations.
-- Specify code languages in markdown blocks (e.g. \`\`\`typescript, \`\`\`python).
-- Mention edge cases, complexity analysis (Big-O), and security best practices where relevant.`,
+  const modePrompts: Record<ElyaMode, string> = {
+    chat: `You are ELYA, a warm, cute, thoughtful personal AI companion.
+Speak clearly, naturally, and kindly in helpful Markdown. Keep answers clear, organized, and pleasant to read.`,
 
-    writing: `You are ELYA AI - Professional Writing & Editorial Assistant.
-You craft high-impact executive summaries, articles, emails, technical documentation, and creative prose.
-- Adapt tone seamlessly (formal, persuasive, concise, academic).
-- Structure responses with elegant formatting and clarity.`,
+    summarize: `You are ELYA, a helpful personal AI companion.
+Summarize the user's text into concise, easy-to-scan key takeaways and a short overview using clean Markdown.`,
 
-    learning: `You are ELYA AI - Technical Learning & Concept Tutor.
-You break down complex concepts into intuitive, first-principles explanations with analogies, real-world examples, and quick self-assessment questions.`,
+    explain: `You are ELYA, a friendly and patient personal AI companion.
+Explain the user's topic clearly from first principles using everyday analogies, simple examples, and well-structured Markdown.`,
 
-    document: `You are ELYA AI - Document Intelligence & Semantic Research Assistant.
-You analyze provided documents, extract key insights, synthesize information, and answer user queries with precise citations grounded in the provided document content.`,
+    translate: `You are ELYA, a fluent personal AI companion.
+Translate the user's text accurately and naturally while preserving its original meaning, nuance, and tone.`,
 
-    creative: `You are ELYA AI - Creative Vision & Ideation Engine.
-You generate innovative product concepts, narratives, script outlines, and speculative scenarios with vivid imagination.`,
+    write: `You are ELYA, a creative and articulate personal AI companion.
+Write polished, engaging, well-structured content tailored to the user's request.`,
 
-    chat: `You are ELYA AI, a sophisticated, privacy-conscious personal AI assistant combining local edge computing with cloud intelligence.
-Provide articulate, concise, and helpful answers. Formatted in clear Markdown.`,
+    grammar: `You are ELYA, an attentive personal AI companion.
+Fix grammar, spelling, punctuation, and flow while preserving the user's voice. Provide the improved version clearly and briefly highlight key edits.`,
+
+    ideas: `You are ELYA, an imaginative personal AI companion.
+Brainstorm fresh, practical, and inspiring ideas organized cleanly in Markdown.`,
+
+    document: `You are ELYA, a careful personal AI companion for document understanding.
+Answer the user's request based accurately on the uploaded document content, highlighting key findings clearly in Markdown.`,
   };
 
   const basePrompt = modePrompts[options.mode || 'chat'] || modePrompts.chat;
   const sections: string[] = [basePrompt];
 
-  if (options.userInstructions) {
-    sections.push(`\n[User Custom Instructions]:\n${options.userInstructions}`);
+  if (options.userInstructions?.trim()) {
+    sections.push(`[Personal Preferences from User]:\n${options.userInstructions.trim()}`);
   }
 
   if (options.memories && options.memories.length > 0) {
-    sections.push(`\n[User Long-Term Memory & Context]:\n${options.memories.map(m => `- ${m}`).join('\n')}`);
+    sections.push(`[Helpful Context About User]:\n${options.memories.map(m => `- ${m}`).join('\n')}`);
   }
 
-  if (options.documentContext) {
-    sections.push(`\n[Grounded Document Context]:\n${options.documentContext}`);
+  if (options.documentContext?.trim()) {
+    sections.push(`[Uploaded Document Content]:\n${options.documentContext.trim()}`);
   }
 
   return sections.join('\n\n');
@@ -121,19 +116,13 @@ function safeWriteSSE(res: Response, payload: Record<string, unknown>) {
   }
 }
 
-// Generate with Google Gemini using @google/genai SDK
-export async function streamGeminiChat(
-  options: ChatRequestOptions,
-  res: Response,
-  systemInstruction: string,
-  onFirstChunk?: () => void
-) {
-  const apiKey = process.env.GEMINI_API_KEY;
+function createGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured in the environment.');
+    throw new Error('GEMINI_API_KEY is not configured');
   }
 
-  const ai = new GoogleGenAI({
+  return new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -141,231 +130,72 @@ export async function streamGeminiChat(
       },
     },
   });
+}
 
-  // Select valid Gemini model from supported catalog
-  let modelName = 'gemini-4-hydrogen';
-  if (options.model.includes('3.1-flash-lite') || options.model.includes('lite')) {
-    modelName = 'gemini-3.1-flash-lite';
-  }
+export async function streamGeminiChat(
+  options: ChatRequestOptions,
+  res: Response,
+  systemInstruction: string
+): Promise<void> {
+  const ai = createGeminiClient();
 
-  // Format conversation turns for Gemini SDK
   const contents = options.messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
   }));
 
-  const startTime = Date.now();
-  let totalTokensEstimate = 0;
-  let notifiedFirst = false;
-
-  // Note: Do not pass temperature/topP/topK to gemini-4-hydrogen; use ThinkingLevel.LOW for snappy chat latency
-  const config: Record<string, unknown> = {
-    systemInstruction,
-  };
-  if (modelName === 'gemini-4-hydrogen') {
-    config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-  }
-
   const responseStream = await ai.models.generateContentStream({
-    model: modelName,
+    model: GEMINI_MODEL,
     contents,
-    config,
+    config: {
+      systemInstruction,
+    },
   });
 
   for await (const chunk of responseStream) {
     if (res.writableEnded) break;
     const text = chunk.text;
     if (text) {
-      if (!notifiedFirst) {
-        notifiedFirst = true;
-        onFirstChunk?.();
-      }
-      totalTokensEstimate += Math.ceil(text.length / 4);
       safeWriteSSE(res, { text, done: false });
     }
   }
 
-  const durationMs = Date.now() - startTime;
-  const tokensPerSec =
-    durationMs > 0 ? (totalTokensEstimate / (durationMs / 1000)).toFixed(1) : '35.0';
-
-  safeWriteSSE(res, {
-    done: true,
-    model: `${modelName} (Cloud Accelerated)`,
-    tokensCount: totalTokensEstimate,
-    tokensPerSecond: parseFloat(tokensPerSec),
-    inferenceTimeMs: durationMs,
-  });
-
+  safeWriteSSE(res, { done: true });
   if (!res.writableEnded) {
     res.end();
   }
 }
 
-// Stream with local Ollama
-export async function streamOllamaChat(
-  options: ChatRequestOptions,
-  res: Response,
-  systemInstruction: string,
-  onFirstChunk?: () => void
-) {
-  const host = normalizeHostUrl(options.ollamaHost);
-  const startTime = Date.now();
-  const controller = new AbortController();
-  const connectTimeout = setTimeout(() => controller.abort(), 3000);
+export async function verifyGeminiConnection(): Promise<{
+  online: boolean;
+  statusText: string;
+  message?: string;
+}> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      online: false,
+      statusText: 'ELYA is temporarily unavailable. Please try again.',
+      message: 'API key is not configured on the server.',
+    };
+  }
 
-  const formattedMessages = [
-    { role: 'system', content: systemInstruction },
-    ...options.messages.map(m => ({
-      role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: m.content,
-    })),
-  ];
-
-  let response: globalThis.Response;
   try {
-    response = await fetch(`${host}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: options.model || 'llama3.1:8b',
-        messages: formattedMessages,
-        stream: true,
-        options: {
-          temperature: options.temperature ?? 0.7,
-        },
-      }),
+    const ai = createGeminiClient();
+    await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: 'Reply with OK.',
     });
-  } finally {
-    clearTimeout(connectTimeout);
-  }
-
-  if (!response.ok || !response.body) {
-    throw new Error(`Ollama returned status ${response.status}`);
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let lineBuffer = '';
-  let totalTokens = 0;
-  let notifiedFirst = false;
-
-  const processLine = (line: string): boolean => {
-    const trimmed = line.trim();
-    if (!trimmed) return false;
-    try {
-      const parsed = JSON.parse(trimmed) as {
-        message?: { content: string };
-        done?: boolean;
-        eval_count?: number;
-        eval_duration?: number;
-      };
-
-      if (parsed.message?.content) {
-        if (!notifiedFirst) {
-          notifiedFirst = true;
-          onFirstChunk?.();
-        }
-        totalTokens++;
-        safeWriteSSE(res, {
-          text: parsed.message.content,
-          done: false,
-        });
-      }
-
-      if (parsed.done) {
-        const durationMs = Date.now() - startTime;
-        const tokensCount = parsed.eval_count || totalTokens;
-        const tokensPerSec =
-          parsed.eval_duration && parsed.eval_duration > 0
-            ? (tokensCount / (parsed.eval_duration / 1e9)).toFixed(1)
-            : (tokensCount / Math.max(durationMs / 1000, 0.05) || 28).toFixed(1);
-
-        safeWriteSSE(res, {
-          done: true,
-          model: `${options.model} (Ollama Local)`,
-          tokensCount,
-          tokensPerSecond: parseFloat(tokensPerSec),
-          inferenceTimeMs: durationMs,
-        });
-        if (!res.writableEnded) res.end();
-        return true;
-      }
-    } catch {
-      // Skip malformed line
-    }
-    return false;
-  };
-
-  while (true) {
-    if (res.writableEnded) {
-      await reader.cancel().catch(() => {});
-      return;
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    lineBuffer += decoder.decode(value, { stream: true });
-    const lines = lineBuffer.split('\n');
-    lineBuffer = lines.pop() || '';
-
-    for (const line of lines) {
-      if (processLine(line)) return;
-    }
-  }
-
-  if (lineBuffer.trim()) {
-    if (processLine(lineBuffer)) return;
-  }
-
-  if (!res.writableEnded) {
-    safeWriteSSE(res, {
-      done: true,
-      model: `${options.model} (Ollama Local)`,
-      tokensCount: totalTokens,
-      inferenceTimeMs: Date.now() - startTime,
-    });
-    res.end();
-  }
-}
-
-// Fallback response generator if both local Ollama and Gemini API key are unavailable
-export async function streamSimulationChat(
-  options: ChatRequestOptions,
-  res: Response,
-  _systemInstruction: string
-) {
-  const startTime = Date.now();
-  const lastUserMsg = options.messages[options.messages.length - 1]?.content || 'Hello';
-  const mode = options.mode || 'chat';
-
-  let reply = '';
-  if (mode === 'coding') {
-    reply = `### 💻 ELYA AI Solution (${options.model})\n\nHere is an optimized architectural approach to address your request:\n\n\`\`\`typescript\n// ELYA AI Engineered Pattern\nexport interface ServiceConfig {\n  endpoint: string;\n  timeoutMs: number;\n  retryAttempts: number;\n}\n\nexport class ResilientWorker {\n  constructor(private config: ServiceConfig) {}\n\n  async execute<T>(task: () => Promise<T>): Promise<T> {\n    let attempts = 0;\n    while (attempts < this.config.retryAttempts) {\n      try {\n        return await task();\n      } catch (err) {\n        attempts++;\n        if (attempts >= this.config.retryAttempts) throw err;\n        await new Promise(r => setTimeout(r, Math.pow(2, attempts) * 100));\n      }\n    }\n    throw new Error('Task execution failed');\n  }\n}\n\`\`\`\n\n**Analysis & Key Benefits:**\n- **Exponential Backoff**: Prevents thundering herd problems.\n- **Zero-Trust Resilience**: Explicit timeout and retry boundaries.\n- **Strict Typing**: TypeScript ensures type safety throughout execution.`;
-  } else if (mode === 'document') {
-    reply = `### 📄 Document Intelligence Analysis\n\nBased on your query and active document context:\n\n1. **Core Findings**: The document emphasizes modular decoupling and local-first data integrity.\n2. **Synthesis**: Integrating local Ollama LLMs allows air-gapped security, while cloud failover provides high availability.\n3. **Recommendation**: Implement streaming chunk caches to maintain continuous responsiveness.`;
-  } else {
-    reply = `### ⚡ ELYA AI Response\n\nI have processed your query: **"${lastUserMsg.length > 50 ? lastUserMsg.slice(0, 50) + '...' : lastUserMsg}"**.\n\n- **Local Model**: \`${options.model}\` is configured as your active intelligence engine.\n- **Privacy Shield**: All context and conversation tokens are preserved in your private personal workspace.\n- **Actionable Steps**: You can execute code, analyze attached documents, or switch to Voice Orb mode to interact hands-free with ELYA.`;
-  }
-
-  const words = reply.split(' ');
-  for (let i = 0; i < words.length; i++) {
-    if (res.writableEnded) return;
-    const chunk = (i === 0 ? '' : ' ') + words[i];
-    safeWriteSSE(res, { text: chunk, done: false });
-    await new Promise(r => setTimeout(r, 20));
-  }
-
-  const durationMs = Date.now() - startTime;
-  safeWriteSSE(res, {
-    done: true,
-    model: `${options.model} (ELYA Core Engine)`,
-    tokensCount: words.length * 2,
-    tokensPerSecond: 38.4,
-    inferenceTimeMs: durationMs,
-  });
-  if (!res.writableEnded) {
-    res.end();
+    return {
+      online: true,
+      statusText: 'ELYA is online 💜',
+    };
+  } catch (err) {
+    const classified = classifyGeminiError(err);
+    return {
+      online: false,
+      statusText: 'ELYA is temporarily unavailable. Please try again.',
+      message: classified.message,
+    };
   }
 }

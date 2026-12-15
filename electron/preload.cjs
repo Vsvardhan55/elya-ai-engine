@@ -6,8 +6,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   getPlatform: () => ipcRenderer.invoke('elya:get-platform'),
   getVersion: () => ipcRenderer.invoke('elya:get-version'),
-  getVoiceServiceStatus: () => ipcRenderer.invoke('elya:get-voice-service-status'),
-  restartVoiceService: () => ipcRenderer.invoke('elya:restart-voice-service'),
   onNewChat: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('elya:new-chat', listener);

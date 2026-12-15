@@ -10,15 +10,9 @@ const { spawn } = require('child_process');
 let mainWindow = null;
 let tray = null;
 let backendProcess = null;
-let voiceProcess = null;
 let activeServerUrl = null;
 let ownsBackend = false;
 let isQuitting = false;
-let voiceStatus = {
-  running: false,
-  reason: 'Not started',
-  pid: null,
-};
 
 const isProdRuntime =
   app.isPackaged ||
@@ -45,11 +39,11 @@ function getIconPath() {
     ? [
         path.join(appRoot, 'build', 'icon.ico'),
         path.join(process.resourcesPath || '', 'icon.ico'),
-        path.join(appRoot, 'public', 'assets', 'aistudio', 'c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png'),
+        path.join(appRoot, 'public', 'assets', 'mascot', 'happy.png'),
       ]
     : [
         path.join(appRoot, 'build', 'icon.png'),
-        path.join(appRoot, 'public', 'assets', 'aistudio', 'c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png'),
+        path.join(appRoot, 'public', 'assets', 'mascot', 'happy.png'),
       ];
 
   return candidates.find(p => p && fs.existsSync(p));
@@ -135,7 +129,6 @@ async function resolveBackendPort() {
 }
 
 async function startBackend() {
-  // In development mode, reuse already-running dev server on 3000 if healthy
   if (!isProdRuntime) {
     const devUrl = process.env.APP_URL || 'http://127.0.0.1:3000';
     const alreadyHealthy = await probeHealth(devUrl, 700);
@@ -193,7 +186,6 @@ async function startBackend() {
     }
 
     ownsBackend = true;
-    // utilityProcess.fork runs Node.js inside Electron with zero external Node.js installation required
     const child = utilityProcess.fork(serverEntry, ['--port', String(port), '--host', '127.0.0.1'], {
       env: backendEnv,
       cwd: app.getPath('userData'),
@@ -255,147 +247,6 @@ async function startBackend() {
   return serverUrl;
 }
 
-function resolveVoiceServiceDir() {
-  if (app.isPackaged) {
-    return path.join(process.resourcesPath, 'voice_service');
-  }
-  return path.join(app.getAppPath(), 'voice_service');
-}
-
-function findPythonExecutable(voiceDir) {
-  if (process.env.ELYA_PYTHON_PATH && fs.existsSync(process.env.ELYA_PYTHON_PATH)) {
-    return { command: process.env.ELYA_PYTHON_PATH, prefixArgs: [] };
-  }
-
-  const isWin = process.platform === 'win32';
-  const appRoot = app.getAppPath();
-  const venvRelPaths = isWin
-    ? ['Scripts/python.exe']
-    : ['bin/python', 'bin/python3'];
-
-  const searchDirs = [
-    path.join(voiceDir, 'venv'),
-    path.join(voiceDir, '.venv'),
-    path.join(appRoot, 'venv'),
-    path.join(appRoot, '.venv'),
-  ];
-
-  for (const base of searchDirs) {
-    for (const rel of venvRelPaths) {
-      const candidate = path.join(base, rel);
-      if (fs.existsSync(candidate)) {
-        return { command: candidate, prefixArgs: [] };
-      }
-    }
-  }
-
-  if (isWin) {
-    return { command: 'py', prefixArgs: ['-3'] };
-  }
-  return { command: 'python3', prefixArgs: [] };
-}
-
-function checkCommandExists(command, args) {
-  return new Promise(resolve => {
-    try {
-      const probe = spawn(command, args, {
-        stdio: 'ignore',
-        windowsHide: true,
-      });
-      probe.on('error', () => resolve(false));
-      probe.on('exit', code => resolve(code === 0));
-    } catch {
-      resolve(false);
-    }
-  });
-}
-
-async function startVoiceService(serverUrl) {
-  if (voiceProcess) return voiceStatus;
-
-  const voiceDir = resolveVoiceServiceDir();
-  const bundledExe = path.join(voiceDir, process.platform === 'win32' ? 'elya_voice.exe' : 'elya_voice');
-  const scriptPath = path.join(voiceDir, 'elya_voice.py');
-
-  // Option 1: Standalone bundled Python binary (if PyInstaller bundle exists)
-  if (fs.existsSync(bundledExe)) {
-    const child = spawn(bundledExe, ['--server', serverUrl], {
-      cwd: voiceDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
-    attachVoiceLifecycle(child);
-    return voiceStatus;
-  }
-
-  if (!fs.existsSync(scriptPath)) {
-    voiceStatus = { running: false, reason: 'voice_service/elya_voice.py not found', pid: null };
-    return voiceStatus;
-  }
-
-  // Option 2: Project-local venv or system Python
-  let pythonSpec = findPythonExecutable(voiceDir);
-  let hasDeps = await checkCommandExists(pythonSpec.command, [
-    ...pythonSpec.prefixArgs,
-    '-c',
-    'import numpy, sounddevice, pyttsx3, requests',
-  ]);
-
-  if (!hasDeps && process.platform === 'win32' && pythonSpec.command === 'py') {
-    pythonSpec = { command: 'python', prefixArgs: [] };
-    hasDeps = await checkCommandExists(pythonSpec.command, [
-      '-c',
-      'import numpy, sounddevice, pyttsx3, requests',
-    ]);
-  }
-
-  if (!hasDeps) {
-    voiceStatus = {
-      running: false,
-      reason: 'Optional Python voice dependencies unavailable; using built-in browser voice engine',
-      pid: null,
-    };
-    console.log(`[ELYA Voice] ${voiceStatus.reason}`);
-    return voiceStatus;
-  }
-
-  const child = spawn(
-    pythonSpec.command,
-    [...pythonSpec.prefixArgs, scriptPath, '--server', serverUrl],
-    {
-      cwd: voiceDir,
-      env: { ...process.env, ELYA_SERVER_URL: serverUrl },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    }
-  );
-  attachVoiceLifecycle(child);
-  return voiceStatus;
-}
-
-function attachVoiceLifecycle(child) {
-  voiceProcess = child;
-  voiceStatus = {
-    running: true,
-    reason: 'Running',
-    pid: child.pid || null,
-  };
-
-  child.on('error', err => {
-    voiceStatus = { running: false, reason: err.message, pid: null };
-    voiceProcess = null;
-  });
-
-  child.on('exit', code => {
-    voiceStatus = {
-      running: false,
-      reason: code === 0 ? 'Stopped' : `Exited with code ${code}`,
-      pid: null,
-    };
-    voiceProcess = null;
-  });
-}
-
 function killProcessTree(proc) {
   if (!proc) return;
   try {
@@ -414,11 +265,6 @@ function killProcessTree(proc) {
 }
 
 function stopChildProcesses() {
-  if (voiceProcess) {
-    killProcessTree(voiceProcess);
-    voiceProcess = null;
-    voiceStatus = { running: false, reason: 'Stopped', pid: null };
-  }
   if (backendProcess && ownsBackend) {
     killProcessTree(backendProcess);
     backendProcess = null;
@@ -429,12 +275,12 @@ function createWindow(targetUrl) {
   const iconPath = getIconPath();
 
   mainWindow = new BrowserWindow({
-    width: 1380,
-    height: 880,
-    minWidth: 960,
-    minHeight: 640,
-    backgroundColor: '#060d18',
-    title: 'ELYA AI - Cute Elf Companion & Local LLM Platform',
+    width: 1280,
+    height: 840,
+    minWidth: 880,
+    minHeight: 620,
+    backgroundColor: '#FDF9FF',
+    title: 'ELYA AI - Personal AI Companion',
     ...(iconPath ? { icon: iconPath } : {}),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     frame: true,
@@ -453,7 +299,6 @@ function createWindow(targetUrl) {
     mainWindow.show();
   });
 
-  // Handle external links safely in system browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       shell.openExternal(url);
@@ -490,7 +335,7 @@ function setupTray() {
       },
     },
     {
-      label: 'Activate Voice Mode (Hey Elya)',
+      label: 'Voice Input',
       click: () => {
         if (mainWindow) {
           mainWindow.webContents.send('elya:toggle-voice');
@@ -510,7 +355,7 @@ function setupTray() {
 
   try {
     tray = new Tray(iconPath);
-    tray.setToolTip('ELYA AI - Elf Companion');
+    tray.setToolTip('ELYA AI - Personal AI Companion');
     tray.setContextMenu(contextMenu);
     tray.on('click', () => {
       if (mainWindow) {
@@ -529,9 +374,6 @@ if (gotTheLock) {
       createWindow(serverUrl);
       setupTray();
 
-      // Start optional Python voice service asynchronously without blocking UI launch
-      startVoiceService(serverUrl).catch(() => {});
-
       globalShortcut.register('CommandOrControl+Shift+E', () => {
         if (mainWindow) {
           if (mainWindow.isVisible() && mainWindow.isFocused()) {
@@ -545,17 +387,6 @@ if (gotTheLock) {
 
       ipcMain.handle('elya:get-platform', () => process.platform);
       ipcMain.handle('elya:get-version', () => app.getVersion());
-      ipcMain.handle('elya:get-voice-service-status', () => voiceStatus);
-      ipcMain.handle('elya:restart-voice-service', async () => {
-        if (voiceProcess) {
-          killProcessTree(voiceProcess);
-          voiceProcess = null;
-        }
-        if (activeServerUrl) {
-          return startVoiceService(activeServerUrl);
-        }
-        return voiceStatus;
-      });
 
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0 && activeServerUrl) {
@@ -565,7 +396,7 @@ if (gotTheLock) {
     } catch (err) {
       dialog.showErrorBox(
         'ELYA AI Startup Error',
-        `ELYA AI could not start its local backend server.\n\n${err && err.message ? err.message : String(err)}`
+        `ELYA AI could not start its backend server.\n\n${err && err.message ? err.message : String(err)}`
       );
       isQuitting = true;
       stopChildProcesses();

@@ -1,6 +1,6 @@
 {
   "name": "ELYA AI - Intelligent Assistant & Local LLM Platform",
-  "description": "Advanced personal AI assistant combining conversational intelligence, local Ollama models, voice interaction, document analysis, and desktop support.",
+  "description": "Simple, lightweight cloud-powered personal AI companion powered by Google Gemini with chat, AI actions, memory, document analysis, and browser voice support.",
   "requestFramePermissions": [
     "microphone"
   ],

@@ -2,18 +2,19 @@ import express, { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { db, User, Conversation, Message, MemoryItem, DocumentItem } from './src/server/db.js';
 import {
-  checkOllamaConnection,
   buildSystemPrompt,
+  classifyGeminiError,
+  ElyaMode,
+  GEMINI_MODEL,
   streamGeminiChat,
-  streamOllamaChat,
-  streamSimulationChat,
-  ChatRequestOptions,
+  verifyGeminiConnection,
 } from './src/server/ai.js';
 
 if (process.env.ELYA_ENV_PATH && fs.existsSync(process.env.ELYA_ENV_PATH)) {
@@ -42,7 +43,7 @@ function getArgValue(flag: string): string | undefined {
   return eqArg ? eqArg.slice(prefix.length) : undefined;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'elya_ai_super_secret_jwt_key_2026';
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const isProd = process.env.NODE_ENV === 'production';
 const cliPort = getArgValue('--port');
 const cliHost = getArgValue('--host') || (process.env.ELYA_ELECTRON === '1' ? '127.0.0.1' : '0.0.0.0');
@@ -55,18 +56,18 @@ const app = express();
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
-// Extend Express Request for authenticated user
 export interface AuthRequest extends Request {
   user?: User;
 }
 
-// Authentication middleware
-function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+function getDefaultWorkspaceUser(): User | undefined {
+  return db.users.find(u => u.email === 'demo@elya.ai') || db.users[0];
+}
+
+function authMiddleware(req: AuthRequest, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // If no token, default to demo user for seamless UX while still protecting profile
-    const demo = db.users.find(u => u.email === 'demo@elya.ai') || db.users[0];
-    req.user = demo;
+    req.user = getDefaultWorkspaceUser();
     return next();
   }
 
@@ -74,41 +75,36 @@ function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as { id: string };
     const foundUser = db.users.find(u => u.id === decoded.id);
-    if (!foundUser) {
-      const demo = db.users.find(u => u.email === 'demo@elya.ai') || db.users[0];
-      req.user = demo;
-      return next();
-    }
-    req.user = foundUser;
-    next();
+    req.user = foundUser || getDefaultWorkspaceUser();
   } catch {
-    const demo = db.users.find(u => u.email === 'demo@elya.ai') || db.users[0];
-    req.user = demo;
-    next();
+    req.user = getDefaultWorkspaceUser();
   }
+  next();
 }
 
 // ==================== AUTH ROUTES ====================
 app.post('/api/auth/register', (req: Request, res: Response) => {
   const { name, email, password } = req.body;
-  if (!email || !password || !name) {
+  if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string' || !email.trim() || !password || !name.trim()) {
     return res.status(400).json({ error: 'Name, email, and password are required' });
   }
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
 
-  if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (db.users.some(u => u.email.toLowerCase() === normalizedEmail)) {
     return res.status(409).json({ error: 'Email is already registered' });
   }
 
-  const passwordHash = bcrypt.hashSync(password, 8);
+  const passwordHash = bcrypt.hashSync(password, 10);
   const newUser: User = {
     id: `usr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-    email: email.toLowerCase(),
-    name,
+    email: normalizedEmail,
+    name: name.trim(),
     passwordHash,
     createdAt: new Date().toISOString(),
-    avatar: '/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png',
-    preferredModel: 'llama3.1:8b',
-    temperature: 0.7,
+    avatar: '/assets/mascot/happy.png',
     customInstructions: '',
   };
 
@@ -122,11 +118,12 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
 
 app.post('/api/auth/login', (req: Request, res: Response) => {
   const { email, password } = req.body;
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
-  const foundUser = db.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  const normalizedEmail = email.trim().toLowerCase();
+  const foundUser = db.users.find(u => u.email.toLowerCase() === normalizedEmail);
   if (!foundUser || !bcrypt.compareSync(password, foundUser.passwordHash)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
@@ -147,71 +144,39 @@ app.get('/api/auth/me', authMiddleware, (req: AuthRequest, res: Response) => {
 app.put('/api/auth/profile', authMiddleware, (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { name, avatar, customInstructions, preferredModel, temperature } = req.body;
+  const { name, avatar, customInstructions } = req.body;
   const user = db.users.find(u => u.id === req.user!.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
-  if (name !== undefined) user.name = name;
-  if (avatar !== undefined) user.avatar = avatar;
-  if (customInstructions !== undefined) user.customInstructions = customInstructions;
-  if (preferredModel !== undefined) user.preferredModel = preferredModel;
-  if (temperature !== undefined) user.temperature = temperature;
+  if (typeof name === 'string' && name.trim()) user.name = name.trim().slice(0, 80);
+  if (typeof avatar === 'string') user.avatar = avatar;
+  if (typeof customInstructions === 'string') user.customInstructions = customInstructions.slice(0, 4000);
 
   db.save();
   const { passwordHash: _, ...safeUser } = user;
   res.json({ user: safeUser });
 });
 
-// ==================== OLLAMA & MODELS ====================
-app.get('/api/ollama/status', async (req: Request, res: Response) => {
-  const host = (req.query.host as string) || process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
-  const status = await checkOllamaConnection(host);
-  res.json(status);
-});
+// ==================== CLOUD AI STATUS ====================
+app.get('/api/ai/status', async (req: Request, res: Response) => {
+  const deepCheck = req.query.verify === '1';
+  if (deepCheck) {
+    const result = await verifyGeminiConnection();
+    return res.json(result);
+  }
 
-app.get('/api/models', async (req: Request, res: Response) => {
-  const host = (req.query.host as string) || process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
-  const ollamaCheck = await checkOllamaConnection(host);
-
-  const localCatalog = [
-    { id: 'llama3.1:8b', name: 'Llama 3.1 (8B)', provider: 'ollama', size: '4.7 GB', description: 'Meta high-performance general intelligence model', recommended: true },
-    { id: 'mistral:7b', name: 'Mistral (7B)', provider: 'ollama', size: '4.1 GB', description: 'Fast, reasoning-focused European open model' },
-    { id: 'gemma2:9b', name: 'Gemma 2 (9B)', provider: 'ollama', size: '5.4 GB', description: 'Google open weights lightweight powerhouse' },
-    { id: 'phi3:mini', name: 'Phi-3 Mini (3.8B)', provider: 'ollama', size: '2.3 GB', description: 'Ultra-fast edge model for low VRAM laptops' },
-    { id: 'qwen2.5:7b', name: 'Qwen 2.5 (7B)', provider: 'ollama', size: '4.5 GB', description: 'Excels at coding and complex technical synthesis' },
-    { id: 'deepseek-r1:8b', name: 'DeepSeek R1 (8B)', provider: 'ollama', size: '4.9 GB', description: 'Specialized reasoning and mathematical logic engine' },
-  ];
-
-  const cloudCatalog = [
-    { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'cloud', size: 'Cloud Server', description: 'Balanced reasoning and fast conversational cloud model', recommended: true },
-    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', provider: 'cloud', size: 'Cloud Server', description: 'High-throughput ultra-low-latency model' },
-  ];
-
-  // Mark which local models are physically pulled in Ollama
-  const installedNames = new Set(ollamaCheck.models.map(m => m.name));
-  const mappedLocal = localCatalog.map(m => ({
-    ...m,
-    isInstalled: installedNames.has(m.id) || installedNames.has(`${m.id}:latest`),
-    isOnline: ollamaCheck.online,
-  }));
-
+  const configured = Boolean(process.env.GEMINI_API_KEY?.trim());
   res.json({
-    ollamaOnline: ollamaCheck.online,
-    ollamaHost: host,
-    models: [...mappedLocal, ...cloudCatalog],
+    online: configured,
+    statusText: configured ? 'ELYA is online 💜' : 'ELYA is temporarily unavailable. Please try again.',
+    ...(configured ? {} : { message: 'Cloud AI API key is not configured on the server.' }),
   });
-});
-
-app.post('/api/ollama/pull', (req: Request, res: Response) => {
-  const { model } = req.body;
-  if (!model) return res.status(400).json({ error: 'Model name required' });
-  // Simulated pull progress endpoint
-  res.json({ success: true, message: `Model ${model} pull command dispatched to Ollama daemon` });
 });
 
 // ==================== CONVERSATIONS ====================
 app.get('/api/conversations', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const userId = req.user.id;
   const list = db.conversations
     .filter(c => c.userId === userId)
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -219,18 +184,19 @@ app.get('/api/conversations', authMiddleware, (req: AuthRequest, res: Response) 
 });
 
 app.post('/api/conversations', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
-  const { title, model, mode, systemPrompt } = req.body;
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const userId = req.user.id;
+  const { title, mode, systemPrompt } = req.body;
 
   const newConv: Conversation = {
     id: `conv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     userId,
-    title: title || 'New Conversation',
+    title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'New Conversation',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    model: model || req.user?.preferredModel || 'llama3.1:8b',
-    mode: mode || 'chat',
-    systemPrompt: systemPrompt || '',
+    model: GEMINI_MODEL,
+    mode: typeof mode === 'string' ? (mode as Conversation['mode']) : 'chat',
+    systemPrompt: typeof systemPrompt === 'string' ? systemPrompt : '',
   };
 
   db.conversations.push(newConv);
@@ -239,9 +205,9 @@ app.post('/api/conversations', authMiddleware, (req: AuthRequest, res: Response)
 });
 
 app.get('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
-  const userId = req.user!.id;
-  const conv = db.conversations.find(c => c.id === id && c.userId === userId);
+  const conv = db.conversations.find(c => c.id === id && c.userId === req.user!.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found' });
 
   const messages = db.messages
@@ -252,16 +218,15 @@ app.get('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Respon
 });
 
 app.put('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
-  const userId = req.user!.id;
-  const conv = db.conversations.find(c => c.id === id && c.userId === userId);
+  const conv = db.conversations.find(c => c.id === id && c.userId === req.user!.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found' });
 
-  const { title, model, mode, systemPrompt } = req.body;
-  if (title !== undefined) conv.title = title;
-  if (model !== undefined) conv.model = model;
-  if (mode !== undefined) conv.mode = mode;
-  if (systemPrompt !== undefined) conv.systemPrompt = systemPrompt;
+  const { title, mode, systemPrompt } = req.body;
+  if (typeof title === 'string' && title.trim()) conv.title = title.trim().slice(0, 80);
+  if (typeof mode === 'string') conv.mode = mode as Conversation['mode'];
+  if (typeof systemPrompt === 'string') conv.systemPrompt = systemPrompt;
   conv.updatedAt = new Date().toISOString();
 
   db.save();
@@ -269,14 +234,12 @@ app.put('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Respon
 });
 
 app.delete('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
-  const userId = req.user!.id;
-
-  const convIndex = db.conversations.findIndex(c => c.id === id && c.userId === userId);
+  const convIndex = db.conversations.findIndex(c => c.id === id && c.userId === req.user!.id);
   if (convIndex === -1) return res.status(404).json({ error: 'Conversation not found' });
 
   db.conversations.splice(convIndex, 1);
-  // Remove messages belonging to conversation
   const remainingMessages = db.messages.filter(m => m.conversationId !== id);
   db.messages.length = 0;
   db.messages.push(...remainingMessages);
@@ -286,7 +249,8 @@ app.delete('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Res
 });
 
 app.delete('/api/conversations', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const userId = req.user.id;
   const userConvIds = new Set(db.conversations.filter(c => c.userId === userId).map(c => c.id));
 
   const remainingConvs = db.conversations.filter(c => c.userId !== userId);
@@ -303,12 +267,18 @@ app.delete('/api/conversations', authMiddleware, (req: AuthRequest, res: Respons
 
 // ==================== MESSAGES ====================
 app.post('/api/messages', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { conversationId, role, content, metadata } = req.body;
-  if (!conversationId || !role || !content) {
-    return res.status(400).json({ error: 'conversationId, role, and content are required' });
+  if (
+    typeof conversationId !== 'string' ||
+    (role !== 'user' && role !== 'assistant' && role !== 'system') ||
+    typeof content !== 'string' ||
+    !content.trim()
+  ) {
+    return res.status(400).json({ error: 'Valid conversationId, role, and content are required' });
   }
 
-  const conv = db.conversations.find(c => c.id === conversationId);
+  const conv = db.conversations.find(c => c.id === conversationId && c.userId === req.user!.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found' });
 
   const newMsg: Message = {
@@ -317,13 +287,12 @@ app.post('/api/messages', authMiddleware, (req: AuthRequest, res: Response) => {
     role,
     content,
     createdAt: new Date().toISOString(),
-    metadata,
+    metadata: metadata && typeof metadata === 'object' ? { feedback: metadata.feedback } : undefined,
   };
 
   db.messages.push(newMsg);
   conv.updatedAt = new Date().toISOString();
 
-  // Auto-generate title on first user message if title is default
   if (conv.title === 'New Conversation' && role === 'user') {
     const cleanSnippet = content.trim().replace(/\n/g, ' ').substring(0, 42);
     conv.title = cleanSnippet.length >= 40 ? `${cleanSnippet}...` : cleanSnippet;
@@ -334,6 +303,7 @@ app.post('/api/messages', authMiddleware, (req: AuthRequest, res: Response) => {
 });
 
 app.patch('/api/messages/:id/feedback', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
   const { feedback } = req.body as { feedback?: 'like' | 'dislike' };
   const msg = db.messages.find(m => m.id === id);
@@ -348,6 +318,7 @@ app.patch('/api/messages/:id/feedback', authMiddleware, (req: AuthRequest, res: 
 });
 
 app.delete('/api/conversations/:id/messages-after/:messageId', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id, messageId } = req.params;
   const conv = db.conversations.find(c => c.id === id && c.userId === req.user!.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found' });
@@ -370,115 +341,92 @@ app.delete('/api/conversations/:id/messages-after/:messageId', authMiddleware, (
   res.json({ success: true });
 });
 
-// ==================== STREAMING CHAT (SSE) ====================
+// ==================== STREAMING GEMINI CHAT (SSE) ====================
 app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) => {
-  const {
-    conversationId,
-    messages,
-    model = 'llama3.1:8b',
-    mode = 'chat',
-    temperature,
-    ollamaHost,
-    documentContext,
-  } = req.body;
+  const { messages, mode = 'chat', documentContext } = req.body;
 
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: 'Valid messages array is required' });
+    return res.status(400).json({ error: 'Please enter a message before sending.' });
   }
 
-  // Retrieve user custom memories & instructions
+  const sanitizedMessages = messages
+    .filter(
+      (m): m is { role: 'user' | 'assistant' | 'system'; content: string } =>
+        Boolean(m) &&
+        (m.role === 'user' || m.role === 'assistant' || m.role === 'system') &&
+        typeof m.content === 'string' &&
+        m.content.trim().length > 0
+    )
+    .slice(-40);
+
+  if (sanitizedMessages.length === 0) {
+    return res.status(400).json({ error: 'Please enter a message before sending.' });
+  }
+
   const user = req.user;
   const userMemories = user ? db.memories.filter(m => m.userId === user.id).map(m => m.fact) : [];
   const userInstructions = user?.customInstructions || '';
 
-  const chatOptions: ChatRequestOptions = {
-    messages,
-    model,
-    mode,
+  const systemInstruction = buildSystemPrompt({
+    messages: sanitizedMessages,
+    mode: mode as ElyaMode,
     userInstructions,
     memories: userMemories,
-    documentContext,
-    temperature: temperature ?? user?.temperature ?? 0.7,
-    ollamaHost,
-  };
+    documentContext: typeof documentContext === 'string' ? documentContext : undefined,
+  });
 
-  const systemInstruction = buildSystemPrompt(chatOptions);
-
-  // Set SSE response headers
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
-  const isCloudModel = model.startsWith('gemini') || model.includes('cloud');
-  let wroteContentChunks = false;
-
-  if (isCloudModel) {
-    try {
-      await streamGeminiChat(chatOptions, res, systemInstruction, () => {
-        wroteContentChunks = true;
-      });
-      return;
-    } catch (err: unknown) {
-      console.warn('[Gemini Stream Failed]:', err);
-      if (!wroteContentChunks && !res.writableEnded) {
-        await streamSimulationChat(chatOptions, res, systemInstruction);
-      } else if (!res.writableEnded) {
-        res.write(`data: ${JSON.stringify({ done: true, model: `${model} (Partial)` })}\n\n`);
-        res.end();
-      }
-      return;
-    }
-  }
-
-  // Model is Ollama local model
   try {
-    await streamOllamaChat(chatOptions, res, systemInstruction, () => {
-      wroteContentChunks = true;
-    });
-  } catch (ollamaErr: unknown) {
-    console.log('[Ollama offline or failed, auto-failover to Gemini/Simulator]:', (ollamaErr as Error)?.message);
-    if (!wroteContentChunks && !res.writableEnded) {
-      res.write(`data: ${JSON.stringify({ text: '', done: false, notice: `Local Ollama not detected at ${ollamaHost || '127.0.0.1:11434'}. Routing via ELYA Cloud Engine.` })}\n\n`);
-    }
-
-    try {
-      if (process.env.GEMINI_API_KEY && !wroteContentChunks) {
-        await streamGeminiChat(chatOptions, res, systemInstruction, () => {
-          wroteContentChunks = true;
-        });
-      } else if (!wroteContentChunks && !res.writableEnded) {
-        await streamSimulationChat(chatOptions, res, systemInstruction);
-      }
-    } catch (cloudErr: unknown) {
-      console.warn('[Cloud Failover Failed, switching to ELYA Core Engine]:', cloudErr);
-      if (!wroteContentChunks && !res.writableEnded) {
-        await streamSimulationChat(chatOptions, res, systemInstruction);
-      } else if (!res.writableEnded) {
-        res.write(`data: ${JSON.stringify({ done: true, model: `${model} (Partial)` })}\n\n`);
-        res.end();
-      }
+    await streamGeminiChat(
+      {
+        messages: sanitizedMessages,
+        mode: mode as ElyaMode,
+        userInstructions,
+        memories: userMemories,
+        documentContext: typeof documentContext === 'string' ? documentContext : undefined,
+      },
+      res,
+      systemInstruction
+    );
+  } catch (err: unknown) {
+    const friendly = classifyGeminiError(err);
+    console.warn(`[ELYA Gemini Error - ${friendly.code}]:`, err instanceof Error ? err.message : err);
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ error: friendly.message, errorCode: friendly.code })}\n\n`);
+      res.end();
     }
   }
 });
 
 // ==================== MEMORIES ====================
 app.get('/api/memories', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
-  const memories = db.memories.filter(m => m.userId === userId);
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const memories = db.memories.filter(m => m.userId === req.user!.id);
   res.json({ memories });
 });
 
 app.post('/api/memories', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { fact, category } = req.body;
-  if (!fact) return res.status(400).json({ error: 'Fact is required' });
+  if (typeof fact !== 'string' || !fact.trim()) {
+    return res.status(400).json({ error: 'Memory detail is required' });
+  }
+
+  const allowedCategories = new Set(['preference', 'personal', 'technical', 'work']);
+  const safeCategory =
+    typeof category === 'string' && allowedCategories.has(category)
+      ? (category as MemoryItem['category'])
+      : 'preference';
 
   const item: MemoryItem = {
     id: `mem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    userId,
-    fact,
-    category: category || 'preference',
+    userId: req.user.id,
+    fact: fact.trim().slice(0, 500),
+    category: safeCategory,
     createdAt: new Date().toISOString(),
   };
 
@@ -488,9 +436,9 @@ app.post('/api/memories', authMiddleware, (req: AuthRequest, res: Response) => {
 });
 
 app.delete('/api/memories/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
-  const userId = req.user!.id;
-  const index = db.memories.findIndex(m => m.id === id && m.userId === userId);
+  const index = db.memories.findIndex(m => m.id === id && m.userId === req.user!.id);
   if (index === -1) return res.status(404).json({ error: 'Memory item not found' });
 
   db.memories.splice(index, 1);
@@ -500,26 +448,26 @@ app.delete('/api/memories/:id', authMiddleware, (req: AuthRequest, res: Response
 
 // ==================== DOCUMENTS ====================
 app.get('/api/documents', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
-  const docs = db.documents.filter(d => d.userId === userId);
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const docs = db.documents.filter(d => d.userId === req.user!.id);
   res.json({ documents: docs });
 });
 
 app.post('/api/documents/upload', authMiddleware, (req: AuthRequest, res: Response) => {
-  const userId = req.user!.id;
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { name, textContent, mimeType, fileSize } = req.body;
 
-  if (!name || !textContent) {
+  if (typeof name !== 'string' || typeof textContent !== 'string' || !name.trim() || !textContent.trim()) {
     return res.status(400).json({ error: 'Document name and text content are required' });
   }
 
   const docItem: DocumentItem = {
     id: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    userId,
-    name,
-    fileSize: fileSize || textContent.length,
-    mimeType: mimeType || 'text/plain',
-    textContent: textContent.slice(0, 100000), // Max 100k chars for fast processing
+    userId: req.user.id,
+    name: name.trim().slice(0, 160),
+    fileSize: typeof fileSize === 'number' ? fileSize : textContent.length,
+    mimeType: typeof mimeType === 'string' ? mimeType : 'text/plain',
+    textContent: textContent.slice(0, 100000),
     uploadedAt: new Date().toISOString(),
     chunksCount: Math.ceil(textContent.length / 1000),
   };
@@ -530,9 +478,9 @@ app.post('/api/documents/upload', authMiddleware, (req: AuthRequest, res: Respon
 });
 
 app.delete('/api/documents/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
-  const userId = req.user!.id;
-  const index = db.documents.findIndex(d => d.id === id && d.userId === userId);
+  const index = db.documents.findIndex(d => d.id === id && d.userId === req.user!.id);
   if (index === -1) return res.status(404).json({ error: 'Document not found' });
 
   db.documents.splice(index, 1);
@@ -540,27 +488,13 @@ app.delete('/api/documents/:id', authMiddleware, (req: AuthRequest, res: Respons
   res.json({ success: true });
 });
 
-// ==================== VOICE SERVICE BRIDGE ====================
-app.get('/api/voice/status', (req: Request, res: Response) => {
-  res.json({
-    status: 'ready',
-    service: 'Python Faster-Whisper + pyttsx3 Bridge',
-    wakeWord: 'Hey Elya',
-    audioRate: 16000,
-    supportedLanguages: ['en-US', 'es', 'fr', 'de', 'zh', 'ja'],
-    browserSpeechAvailable: true,
-  });
-});
-
-// ==================== HEALTH & STATS ====================
-app.get('/api/system/health', (req: Request, res: Response) => {
+// ==================== HEALTH ====================
+app.get('/api/system/health', (_req: Request, res: Response) => {
+  const aiOnline = Boolean(process.env.GEMINI_API_KEY?.trim());
   res.json({
     name: 'ELYA AI Platform',
-    version: '2.5.0-production',
-    uptime: process.uptime(),
-    memoryUsage: process.memoryUsage(),
-    nodeVersion: process.version,
-    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    status: 'ok',
+    aiOnline,
   });
 });
 

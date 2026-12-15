@@ -1,92 +1,45 @@
-# ⚡ ELYA AI — Advanced Personal AI Assistant & Intelligent Conversational Platform
+# ELYA AI — Personal Cloud AI Companion
 
-**ELYA AI** is a production-grade, privacy-first personal AI ecosystem combining local edge LLM processing with **Ollama**, seamless **Google Gemini Cloud** failover, **Faster-Whisper / pyttsx3** voice interactivity, document semantic intelligence, and cross-platform **Electron** desktop shells for Windows and macOS.
-
----
-
-## 🌟 Key Features
-
-1. **Local-First & Privacy Preserving**:
-   - Direct integration with local **Ollama** runtimes (`http://localhost:11434`).
-   - Supports `llama3.1:8b`, `mistral:7b`, `gemma2:9b`, `phi3:mini`, `qwen2.5:7b`, and `deepseek-r1:8b`.
-   - 100% offline edge processing with zero telemetry or data leakage.
-
-2. **Automated Cloud Resilience (Hybrid Engine)**:
-   - Automated zero-configuration fallback to **Google Gemini 4 Hydrogen** via `@google/genai` when local Ollama daemon is offline or low on VRAM.
-
-3. **J.A.R.V.I.S. Voice Room (ELYA Voice)**:
-   - Futuristic cybernetic audio reactive waveform orb pulsing to frequency spectra.
-   - Real-time speech-to-text dictation and speech synthesis playback.
-   - Configurable wake-word detection for **"Hey Elya"**.
-   - Companion Python voice service with **Faster-Whisper** and **pyttsx3**.
-
-4. **Specialized Assistant Intelligence Modes**:
-   - 💻 **Coding Assistant**: Production-grade code generation, syntax highlighting, line numbers, one-click copy, and integrated sandbox execution runner.
-   - ✍️ **Writing Assistant**: Executive briefs, strategic memos, tone-adaptive editorial assistance.
-   - 🎓 **Learning Assistant**: First-principles technical concept breakdowns with interactive explanations.
-   - 📄 **Document Intelligence**: Upload PDF, TXT, Markdown, and code files for grounded Q&A with semantic citations.
-   - 🎨 **Creative Engine**: Speculative architecture, narratives, and ideation.
-
-5. **AI Memory & Long-Term Context**:
-   - Persistent memory bank remembering user preferences, coding standards, and project constraints.
-   - Full privacy controls: view, add, or delete any memory item at will.
-   - Custom system behavioral instructions.
-
-6. **Desktop PC Application (Windows & macOS)**:
-   - Native Electron shell with acrylic/vibrancy window styling.
-   - System tray quick access and global summon shortcut: `Cmd/Ctrl + Shift + E`.
-   - Keyboard navigation (`Cmd/Ctrl + K` for new chat).
+**ELYA AI** is a lightweight, friendly personal AI assistant powered by **Google Gemini** (`gemini-3.5-flash-lite`) with a **Lavender Dream** interface in both Light and Dark modes.
 
 ---
 
-## 🛠️ Technology Stack
+## Navigation
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS, Lucide Icons, Web Speech API, HTML5 Canvas.
-- **Backend**: Node.js & Express, REST API, Server-Sent Events (SSE) token streaming.
-- **AI Integrations**:
-  - Local: Ollama REST API (`/api/chat`, `/api/tags`).
-  - Cloud: Google Gen AI SDK (`@google/genai` with `gemini-4-hydrogen`).
-- **Security & Data**: JWT token authentication, bcrypt password hashing, persistent isolated workspaces.
-- **Voice Service**: Python 3.10+, Faster-Whisper, OpenWakeWord, pyttsx3, SoundDevice.
-- **Desktop**: Electron, Electron-Builder (Windows NSIS & macOS DMG/Zip).
+ELYA AI is organized into three simple sections:
+
+1. **USE** — Simple Home Screen (`"Hey! I'm ELYA 💜"`) + main conversational AI chat with streaming replies, copy, regenerate, clear conversation, document attachments, and browser voice input.
+2. **ACTIONS** — Quick one-click AI actions:
+   - Summarize text
+   - Explain anything
+   - Translate text
+   - Write content
+   - Improve grammar
+   - Generate ideas
+   - Analyze uploaded documents
+3. **MANAGE** — Search & manage chat history, saved conversations, AI memory, uploaded documents, user profile, Light/Dark theme, and Cloud AI connection status.
 
 ---
 
-## 🚀 Quick Start Guide
+## Technology Stack
 
-### 1. Launch Web & Server Platform
-```bash
-npm run dev
-```
-The server will be live at `http://localhost:3000`.
+- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Motion, Lucide Icons, Web Speech API
+- **Backend**: Node.js, Express, Server-Sent Events (SSE)
+- **Cloud AI**: Google Gen AI SDK (`@google/genai` with `gemini-3.5-flash-lite`)
+- **Security**: Server-side `GEMINI_API_KEY`, JWT session auth, bcrypt password hashing
 
-### 2. Connect Local Ollama (Optional for Local GPU Execution)
-1. Install Ollama from [ollama.com](https://ollama.com).
-2. Download and run Meta Llama 3.1:
+---
+
+## Running Locally
+
+1. Configure `GEMINI_API_KEY` in your environment (see `.env.example`).
+2. Start the server:
    ```bash
-   ollama run llama3.1:8b
+   npm run dev
    ```
-3. ELYA AI automatically detects Ollama running on `http://127.0.0.1:11434`.
-
-### 3. Launch Python Voice Service (Optional for Background Wake-Word)
-```bash
-cd voice_service
-pip install -r requirements.txt
-python elya_voice.py --server http://localhost:3000
-```
-
-### 4. Build Desktop PC App (Windows & macOS)
-```bash
-# Test Electron desktop window in dev
-npm run electron
-
-# Build standalone distribution installer (.exe / .dmg)
-npm run build && npx electron-builder
-```
-
----
-
-## 🔒 Security Architecture
-- Password hashes use salt rounds via `bcryptjs`.
-- Session tokens are signed via cryptographic JWT.
-- Local conversation data stays on your device in `./data/elya_db.json`.
+   Open `http://localhost:3000`.
+3. Production build:
+   ```bash
+   npm run build
+   npm start
+   ```

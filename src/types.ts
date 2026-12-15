@@ -1,4 +1,17 @@
-export type AssistantMode = 'chat' | 'coding' | 'writing' | 'learning' | 'document' | 'creative';
+export type PrimaryTab = 'use' | 'actions' | 'manage';
+
+export type ActionId =
+  | 'summarize'
+  | 'explain'
+  | 'translate'
+  | 'write'
+  | 'grammar'
+  | 'ideas'
+  | 'document';
+
+export type AssistantMode = 'chat' | ActionId;
+
+export type ThemeMode = 'light' | 'dark';
 
 export interface User {
   id: string;
@@ -7,17 +20,9 @@ export interface User {
   avatar?: string;
   createdAt: string;
   customInstructions?: string;
-  preferredModel?: string;
-  temperature?: number;
 }
 
 export interface MessageMetadata {
-  model?: string;
-  tokensPerSecond?: number;
-  tokensCount?: number;
-  inferenceTimeMs?: number;
-  thoughtProcess?: string;
-  sources?: string[];
   feedback?: 'like' | 'dislike';
 }
 
@@ -36,21 +41,10 @@ export interface Conversation {
   title: string;
   createdAt: string;
   updatedAt: string;
-  model: string;
-  mode: AssistantMode;
+  model?: string;
+  mode: string;
   systemPrompt?: string;
   attachedDocumentIds?: string[];
-}
-
-export interface ModelInfo {
-  id: string;
-  name: string;
-  provider: 'ollama' | 'cloud';
-  size: string;
-  description: string;
-  recommended?: boolean;
-  isInstalled?: boolean;
-  isOnline?: boolean;
 }
 
 export interface MemoryItem {
@@ -72,10 +66,8 @@ export interface DocumentItem {
   chunksCount: number;
 }
 
-export interface OllamaStatus {
+export interface AiStatus {
   online: boolean;
-  latencyMs: number;
-  host: string;
-  models: Array<{ name: string; size: number }>;
-  error?: string;
+  statusText: string;
+  message?: string;
 }

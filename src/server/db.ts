@@ -110,8 +110,8 @@ function initDatabase() {
       passwordHash: demoPasswordHash,
       avatar: '/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png',
       createdAt: new Date().toISOString(),
-      customInstructions: 'Act as a senior software architect and tech executive. Provide concise, clean, well-formatted answers with production-grade code examples.',
-      preferredModel: 'llama3.1:8b',
+      customInstructions: 'Be warm, clear, concise, and helpful.',
+      preferredModel: 'gemini-4-hydrogen',
       temperature: 0.7,
     };
     dbCache.users.push(demoUser);
@@ -121,11 +121,11 @@ function initDatabase() {
     dbCache.conversations.push({
       id: convId,
       userId: demoUser.id,
-      title: 'Getting Started with ELYA AI & Local Ollama',
+      title: 'Welcome to ELYA AI',
       createdAt: new Date(Date.now() - 3600000).toISOString(),
       updatedAt: new Date().toISOString(),
-      model: 'llama3.1:8b',
-      mode: 'coding',
+      model: 'gemini-4-hydrogen',
+      mode: 'chat',
     });
 
     dbCache.messages.push(
@@ -133,21 +133,15 @@ function initDatabase() {
         id: 'msg_001',
         conversationId: convId,
         role: 'user',
-        content: 'Hi Elya! Can you explain your architecture and how you work with local Ollama models and voice?',
+        content: 'Hi ELYA! What can we do together today?',
         createdAt: new Date(Date.now() - 3500000).toISOString(),
       },
       {
         id: 'msg_002',
         conversationId: convId,
         role: 'assistant',
-        content: `Greetings! I am **ELYA AI**, your private, high-performance personal AI platform.\n\n### ⚡ Core Architecture\n\n1. **Local AI Engine**: Connected directly to your local **Ollama** runtime (\`http://localhost:11434\`), powering models like \`llama3.1:8b\`, \`mistral:7b\`, \`gemma2:9b\`, and \`phi3:mini\` with 100% data privacy.\n2. **Cloud Fallback**: Automated failover to Google Gemini (\`gemini-4-hydrogen\`) when you require hyperspeed inference or when local hardware is offline.\n3. **ELYA Voice**: J.A.R.V.I.S.-inspired voice assistant with live audio visualizer, Faster-Whisper transcription, and pyttsx3 speech synthesis.\n4. **Document Intelligence**: Upload PDFs, code files, and Markdown notes for instant semantic retrieval.\n5. **AI Memory**: Persistent user preferences with privacy control.\n\nHow may I assist your engineering workflow today?`,
+        content: `Hey! I'm **ELYA** — your personal cloud AI companion.\n\nHere are a few things we can do together right away:\n\n- **Chat & Brainstorm**: Ask questions, draft messages, or talk through ideas.\n- **Quick AI Actions**: Summarize text, translate languages, polish grammar, or explain tricky topics.\n- **Document Understanding**: Upload notes, PDFs, or code files and ask me anything about them.\n- **Voice Mode**: Speak naturally with microphone input and voice replies.\n\nWhat would you like to explore first?`,
         createdAt: new Date(Date.now() - 3400000).toISOString(),
-        metadata: {
-          model: 'llama3.1:8b (Ollama Local)',
-          tokensPerSecond: 42.5,
-          tokensCount: 168,
-          inferenceTimeMs: 820,
-        },
       }
     );
 

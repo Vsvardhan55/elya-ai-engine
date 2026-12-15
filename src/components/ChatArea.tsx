@@ -1,540 +1,513 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Send,
-  Square,
-  Mic,
-  MicOff,
   Paperclip,
-  RotateCcw,
+  Mic,
+  Square,
   Copy,
   Check,
+  RotateCcw,
   ThumbsUp,
   ThumbsDown,
-  Volume2,
-  VolumeX,
-  Code,
-  PenTool,
-  GraduationCap,
   FileText,
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  BrainCircuit,
+  X,
+  Volume2,
+  Plus,
+  Trash2,
+  Sparkles,
+  MessageCircleHeart,
+  FolderCog,
+  ArrowLeft,
 } from 'lucide-react';
-import { Message, Conversation, AssistantMode, ModelInfo, DocumentItem } from '../types';
+import { Message, Conversation, DocumentItem } from '../types';
 import { MarkdownView } from './MarkdownView';
 import { ElyaMascot, ElyaExpression } from './ElyaMascot';
-
-function inferAssistantExpression(message: Message): ElyaExpression {
-  const text = message.content.toLowerCase();
-  if (
-    message.metadata?.feedback === 'dislike' ||
-    text.includes('error during generation') ||
-    text.includes('connection interruption') ||
-    text.startsWith('error:')
-  ) {
-    return 'crying';
-  }
-  if (
-    /\b(haha|hehe|lol|lmao|joke|funny|hilarious|comedy|riddle|punchline|pun)\b/.test(text) ||
-    text.includes('😂') ||
-    text.includes('🤣') ||
-    text.includes('😄')
-  ) {
-    return 'laughing';
-  }
-  if (
-    /\b(unexpected|plot twist|fun fact|surprising|amazing fact|whoa|discovered|breakthrough)\b/.test(text) ||
-    text.includes('😲')
-  ) {
-    return 'surprised';
-  }
-  return 'happy';
-}
 
 interface ChatAreaProps {
   conversation: Conversation | null;
   messages: Message[];
+  showHome: boolean;
+  emptyViewKind: 'welcome' | 'new-chat' | 'empty';
+  isIdle: boolean;
   isStreaming: boolean;
   streamingContent: string;
-  streamingNotice: string;
-  streamError?: string;
-  onClearError?: () => void;
-  emptyViewKind?: 'welcome' | 'new-chat' | 'empty';
-  isIdle?: boolean;
-  onSendMessage: (content: string) => void;
+  streamError: string;
+  onClearError: () => void;
+  onEnterChat: () => void;
+  onBackHome: () => void;
+  onGoActions: () => void;
+  onGoManage: () => void;
+  onNewChat: () => void;
+  onClearConversation: () => void;
+  onSendMessage: (prompt: string) => void;
   onStopGeneration: () => void;
   onRegenerate: () => void;
   onFeedback: (messageId: string, feedback: 'like' | 'dislike') => void;
-  activeMode: AssistantMode;
-  onSelectMode: (mode: AssistantMode) => void;
-  activeModel: string;
-  models: ModelInfo[];
-  ollamaOnline: boolean;
   onOpenDocuments: () => void;
   onOpenVoice: () => void;
-  onOpenModelSettings: () => void;
   attachedDocument: DocumentItem | null;
   onRemoveAttachedDocument: () => void;
 }
 
+const STARTER_PROMPTS = [
+  'Help me plan a calm, productive day',
+  'Explain quantum computing in simple words',
+  'Write a warm thank-you note to a teammate',
+];
+
 export const ChatArea: React.FC<ChatAreaProps> = ({
   conversation,
   messages,
+  showHome,
+  emptyViewKind,
+  isIdle,
   isStreaming,
   streamingContent,
-  streamingNotice,
-  streamError = '',
+  streamError,
   onClearError,
-  emptyViewKind = 'welcome',
-  isIdle = false,
+  onEnterChat,
+  onBackHome,
+  onGoActions,
+  onGoManage,
+  onNewChat,
+  onClearConversation,
   onSendMessage,
   onStopGeneration,
   onRegenerate,
   onFeedback,
-  activeMode,
-  activeModel,
-  models,
-  ollamaOnline,
   onOpenDocuments,
   onOpenVoice,
-  onOpenModelSettings,
   attachedDocument,
   onRemoveAttachedDocument,
 }) => {
   const [input, setInput] = useState('');
-  const [isListening, setIsListening] = useState(false);
-  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [expandedThoughts, setExpandedThoughts] = useState<Record<string, boolean>>({});
-  const [funReaction, setFunReaction] = useState<ElyaExpression | null>(null);
-  const funTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [mascotPokeExpr, setMascotPokeExpr] = useState<ElyaExpression | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const speechRecognitionRef = useRef<any>(null);
-
-  const currentModelInfo = models.find(m => m.id === activeModel);
+  const pokeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (!showHome) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-    setSpeakingMessageId(null);
-  }, [conversation?.id]);
+  }, [messages, streamingContent, isStreaming, showHome]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, streamingContent]);
+    setConfirmClear(false);
+  }, [conversation?.id, showHome]);
 
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
-    }
-  }, [input]);
-
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
-
-      recognition.onresult = (event: any) => {
-        let transcript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        if (transcript) {
-          setInput(prev => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-
-      recognition.onend = () => setIsListening(false);
-      recognition.onerror = () => setIsListening(false);
-
-      speechRecognitionRef.current = recognition;
-    }
-
     return () => {
-      if (funTimerRef.current) clearTimeout(funTimerRef.current);
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      if (pokeTimeoutRef.current) clearTimeout(pokeTimeoutRef.current);
     };
   }, []);
 
-  const triggerFunReaction = () => {
-    const reactions: ElyaExpression[] = ['laughing', 'excited', 'waving'];
-    const next = reactions.find(r => r !== funReaction) || 'laughing';
-    setFunReaction(next);
-    if (funTimerRef.current) clearTimeout(funTimerRef.current);
-    funTimerRef.current = setTimeout(() => {
-      setFunReaction(null);
-    }, 2600);
-  };
-
-  const toggleVoiceDictation = () => {
-    if (!speechRecognitionRef.current) {
-      onOpenVoice();
-      return;
-    }
-
-    if (isListening) {
-      speechRecognitionRef.current.stop();
-      setIsListening(false);
-    } else {
-      try {
-        speechRecognitionRef.current.start();
-        setIsListening(true);
-      } catch {
-        speechRecognitionRef.current.stop();
-        setIsListening(false);
-      }
-    }
+  const handleMascotTap = () => {
+    const reactions: ElyaExpression[] = ['laughing', 'excited', 'happy', 'surprised'];
+    const next = reactions[Math.floor(Math.random() * reactions.length)];
+    setMascotPokeExpr(next);
+    if (pokeTimeoutRef.current) clearTimeout(pokeTimeoutRef.current);
+    pokeTimeoutRef.current = setTimeout(() => setMascotPokeExpr(null), 2600);
   };
 
   const handleSend = () => {
-    if ((input.trim() || attachedDocument) && !isStreaming) {
-      onSendMessage(input.trim());
-      setInput('');
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto';
-      }
+    if ((!input.trim() && !attachedDocument) || isStreaming) return;
+    const prompt = input.trim();
+    setInput('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
     }
+    if (showHome) {
+      onEnterChat();
+    }
+    onSendMessage(prompt);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
   };
 
-  const handleCopyMessage = (id: string, text: string) => {
+  const handleInputResize = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
+    e.target.style.height = 'auto';
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
+  };
+
+  const handleCopy = (id: string, text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSpeak = (messageId: string, text: string) => {
+  const handleSpeak = (text: string) => {
     if ('speechSynthesis' in window) {
-      if (speakingMessageId === messageId) {
-        window.speechSynthesis.cancel();
-        setSpeakingMessageId(null);
-        return;
-      }
-
       window.speechSynthesis.cancel();
-      const cleanText = text
-        .replace(/```[\s\S]*?```/g, 'Code block omitted.')
-        .replace(/[#*`_]/g, '');
-
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.rate = 1.05;
-      utterance.pitch = 1.0;
-
-      const voices = window.speechSynthesis.getVoices();
-      const preferred = voices.find(
-        v => v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha')
-      );
-      if (preferred) utterance.voice = preferred;
-
-      utterance.onend = () => setSpeakingMessageId(null);
-      utterance.onerror = () => setSpeakingMessageId(null);
-
-      setSpeakingMessageId(messageId);
+      const clean = text.replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/[#*`_]/g, '');
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.rate = 1.0;
       window.speechSynthesis.speak(utterance);
     }
   };
 
-  // Starter prompts styled harmoniously with Violet, Green, and Blue accents
-  const starterPrompts = [
-    {
-      title: 'High-Performance Engine',
-      prompt: 'Write an asynchronous, fault-tolerant worker queue in TypeScript with exponential backoff and typed error boundaries.',
-      icon: <Code className="w-4 h-4 text-blue-400" />,
-      category: 'Coding',
-    },
-    {
-      title: 'Executive AI Briefing',
-      prompt: 'Draft an executive strategy memo comparing local open-source LLMs (Ollama Llama 3.1) with proprietary cloud models for enterprise security.',
-      icon: <PenTool className="w-4 h-4 text-emerald-400" />,
-      category: 'Writing',
-    },
-    {
-      title: 'Quantum Computing Lesson',
-      prompt: 'Explain quantum superposition and entanglement using intuitive analogies and practical quantum algorithm examples (Shor / Grover).',
-      icon: <GraduationCap className="w-4 h-4 text-violet-400" />,
-      category: 'Learning',
-    },
-    {
-      title: 'Document Analysis Plan',
-      prompt: 'How do you extract semantic chunks from PDF and code files to conduct accurate grounded Q&A with minimal hallucination?',
-      icon: <FileText className="w-4 h-4 text-blue-300" />,
-      category: 'Document',
-    },
-  ];
+  const lastAssistantMsgId = [...messages].reverse().find(m => m.role === 'assistant')?.id;
+  const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
 
-  return (
-    <div className="flex-1 flex flex-col h-full bg-canvas relative overflow-hidden">
-      {/* Subtle Combined Violet + Green + Blue Glow Backdrop */}
-      <div className="absolute top-0 left-0 right-0 h-[360px] tri-glow-backdrop pointer-events-none" />
+  // SIMPLE HOME SCREEN
+  if (showHome) {
+    const homeExpression: ElyaExpression = isIdle
+      ? 'sleepy'
+      : mascotPokeExpr || 'waving';
 
-      {/* Messages Scroll Area */}
-      <div className="relative flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-6">
-        {messages.length === 0 ? (
-          <div className="max-w-3xl mx-auto py-8 space-y-8 animate-fadeIn">
-            {/* Hero Welcome / New Chat / Empty / Idle Card */}
-            {(() => {
-              const heroExpression: ElyaExpression = funReaction
-                ? funReaction
-                : streamError
-                  ? 'crying'
-                  : isStreaming
-                    ? 'thinking'
-                    : isIdle
-                      ? 'sleepy'
-                      : emptyViewKind === 'new-chat'
-                        ? 'excited'
-                        : emptyViewKind === 'welcome'
-                          ? 'waving'
-                          : 'happy';
+    return (
+      <main className="flex-1 overflow-y-auto lavender-backdrop px-4 sm:px-6 py-8 flex flex-col items-center justify-center">
+        <div className="w-full max-w-3xl mx-auto flex flex-col items-center text-center space-y-6 animate-fadeIn">
+          {/* Small cute animated AI avatar */}
+          <ElyaMascot
+            expression={homeExpression}
+            size={116}
+            animated
+            priority
+            onClick={handleMascotTap}
+            title="Tap to say hi to ELYA"
+          />
 
-              const heroSubtitle = funReaction === 'laughing'
-                ? 'Hehe! Ready whenever you want to brainstorm, code, or share a joke!'
-                : isIdle
-                  ? 'Resting quietly while idle — type or click anywhere to wake ELYA up.'
-                  : emptyViewKind === 'new-chat'
-                    ? 'Fresh conversation started! What shall we explore or build today?'
-                    : emptyViewKind === 'empty'
-                      ? 'Everything is clean and ready! Pick a starter prompt or ask ELYA anything.'
-                      : 'Hello there! I am ELYA, your elf AI companion powered by local Ollama, cloud acceleration, and voice.';
+          <div className="space-y-2">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-ink">
+              Hey! I&apos;m ELYA 💜
+            </h1>
+            <p className="text-sm sm:text-base text-ink-muted font-medium max-w-md mx-auto">
+              Your personal AI companion. What shall we do today?
+            </p>
+          </div>
 
-              return (
-                <div className="text-center space-y-3.5">
-                  <div className="mb-1 flex justify-center">
-                    <div className="relative inline-flex flex-col items-center rounded-3xl bg-[#080F2B]/80 border border-[#268CFF]/25 px-6 pt-3 pb-2 shadow-[0_12px_40px_rgba(38,140,255,0.16)] backdrop-blur-md">
-                      <ElyaMascot
-                        expression={heroExpression}
-                        size={136}
-                        animated
-                        priority
-                        isStreaming={isStreaming}
-                        onClick={triggerFunReaction}
-                        title="Click ELYA to interact!"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-                      ELYA AI
-                    </h1>
-                    <p className="text-xs sm:text-sm font-bold text-[#B9A7FF] tracking-wide">
-                      Cute Elf Companion · Intelligent Assistant
-                    </p>
-                  </div>
-                  <p className="text-slate-300 text-sm max-w-xl mx-auto leading-relaxed">
-                    {heroSubtitle}
-                  </p>
-                </div>
-              );
-            })()}
-            <div className="text-center">
+          {/* Three main cards */}
+          <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-4 text-left pt-1">
+            <button
+              type="button"
+              onClick={onEnterChat}
+              className="group p-5 rounded-3xl bg-surface border border-edge hover:border-[#B8A1E3] shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col gap-3"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#B8A1E3]/25 dark:bg-[#B8A1E3]/20 text-cta flex items-center justify-center group-hover:scale-105 transition-transform">
+                <MessageCircleHeart className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-ink">Chat with ELYA</h2>
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  {messages.length > 0
+                    ? 'Jump back into your conversation or start fresh.'
+                    : 'Ask questions, brainstorm, or talk by voice.'}
+                </p>
+              </div>
+            </button>
 
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#080F2B] border border-edge text-xs text-slate-300">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    ollamaOnline ? 'bg-emerald-400 animate-pulse' : 'bg-[#55DFFF] animate-pulse'
-                  }`}
-                />
-                <span className="font-mono">
-                  Engine: <strong className="text-white">{currentModelInfo?.name || activeModel}</strong>
-                </span>
-                <span className="text-neutral-600">·</span>
-                <span className="text-neutral-400 font-mono">
-                  {ollamaOnline ? 'Local Ollama Active' : 'ELYA Cloud Ready'}
-                </span>
+            <button
+              type="button"
+              onClick={onGoActions}
+              className="group p-5 rounded-3xl bg-surface border border-edge hover:border-[#F6C6D8] shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col gap-3"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#F6C6D8]/35 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8] flex items-center justify-center group-hover:scale-105 transition-transform">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-ink">Explore AI Actions</h2>
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  Summarize, explain, translate, write, polish, or analyze files.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onGoManage}
+              className="group p-5 rounded-3xl bg-surface border border-edge hover:border-[#B9DDF5] shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col gap-3"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#B9DDF5]/40 dark:bg-[#B9DDF5]/20 text-[#2e678c] dark:text-[#B9DDF5] flex items-center justify-center group-hover:scale-105 transition-transform">
+                <FolderCog className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-ink">Manage My Space</h2>
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  View chat history, AI memory, profile, theme, and status.
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Quick message bar directly on home */}
+          <div className="w-full max-w-2xl pt-2">
+            {attachedDocument && (
+              <div className="mb-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-edge text-xs text-ink shadow-xs">
+                <FileText className="w-3.5 h-3.5 text-cta" />
+                <span className="font-bold truncate max-w-[200px]">{attachedDocument.name}</span>
                 <button
-                  onClick={onOpenModelSettings}
-                  className="text-[#55DFFF] hover:underline font-bold ml-1 cursor-pointer"
+                  type="button"
+                  onClick={onRemoveAttachedDocument}
+                  aria-label="Remove attached document"
+                  className="text-ink-muted hover:text-ink cursor-pointer"
                 >
-                  Change
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </div>
+            )}
 
-            {/* Quick Starters Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {starterPrompts.map((starter, index) => (
-                <button
-                  key={index}
-                  onClick={() => onSendMessage(starter.prompt)}
-                  className="p-4 rounded-xl bg-surface hover:bg-elevated border border-edge hover:border-blue-400/60 text-left transition-all group shadow-sm cursor-pointer"
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <div className="p-1.5 rounded-lg bg-elevated group-hover:bg-hover transition-colors border border-edge">
-                      {starter.icon}
-                    </div>
-                    <span className="text-xs font-bold text-slate-100 group-hover:text-violet-300 transition-colors">
-                      {starter.title}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono ml-auto">
-                      {starter.category}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                    {starter.prompt}
-                  </p>
-                </button>
-              ))}
+            <div className="flex items-end gap-2 bg-surface border border-edge focus-within:border-[#B8A1E3] rounded-2xl p-2 shadow-sm transition-colors">
+              <button
+                type="button"
+                onClick={onOpenDocuments}
+                title="Attach document"
+                aria-label="Attach document"
+                className="p-2 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer shrink-0"
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenVoice}
+                title="Voice input"
+                aria-label="Open voice input"
+                className="p-2 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer shrink-0"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={handleInputResize}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask ELYA anything..."
+                rows={1}
+                className="flex-1 bg-transparent py-2 px-1 text-sm text-ink placeholder-ink-muted focus:outline-none resize-none max-h-36 leading-relaxed"
+              />
+
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!input.trim() && !attachedDocument}
+                aria-label="Send message"
+                className="p-2.5 rounded-xl bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] hover:brightness-95 text-[#40334F] font-bold disabled:opacity-40 cursor-pointer shrink-0 transition-all shadow-xs"
+              >
+                <Send className="w-4 h-4" />
+              </button>
             </div>
           </div>
-        ) : (
-          <div className="max-w-3xl mx-auto space-y-6">
-            {messages.map((message, index) => {
-              const isAssistant = message.role === 'assistant';
-              const isSpeaking = speakingMessageId === message.id;
-              const isLastMessage = index === messages.length - 1;
-              const messageExpression: ElyaExpression = isAssistant
-                ? inferAssistantExpression(message)
-                : 'happy';
+        </div>
+      </main>
+    );
+  }
 
+  const emptyChatExpression: ElyaExpression = isIdle
+    ? 'sleepy'
+    : mascotPokeExpr || (emptyViewKind === 'new-chat' ? 'excited' : 'happy');
+
+  // MAIN USE CHAT WORKSPACE
+  return (
+    <main className="flex-1 flex flex-col h-full overflow-hidden lavender-backdrop">
+      {/* Compact Workspace Bar */}
+      <div className="px-4 sm:px-6 py-2.5 border-b border-edge bg-surface/75 backdrop-blur-sm flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer shrink-0"
+            title="Back to Home"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+
+          <span className="text-ink-muted/50 select-none">/</span>
+
+          <h2 className="text-xs sm:text-sm font-extrabold text-ink truncate">
+            {conversation?.title || 'New Conversation'}
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onNewChat}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#B8A1E3]/30 to-[#F6C6D8]/30 hover:from-[#B8A1E3]/45 hover:to-[#F6C6D8]/45 border border-edge text-xs font-bold text-ink transition-all cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-cta" />
+            <span>New chat</span>
+          </button>
+
+          {messages.length > 0 && (
+            confirmClear ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearConversation();
+                    setConfirmClear(false);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  Confirm Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-2.5 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                title="Clear current conversation"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Clear</span>
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Messages Feed */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+        <div className="max-w-3xl mx-auto space-y-5">
+          {messages.length === 0 && !isStreaming ? (
+            <div className="py-12 flex flex-col items-center text-center space-y-5 animate-fadeIn">
+              <ElyaMascot
+                expression={emptyChatExpression}
+                size={112}
+                animated
+                priority
+                onClick={handleMascotTap}
+                title="Tap ELYA"
+              />
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-extrabold text-ink">
+                  {emptyViewKind === 'new-chat'
+                    ? 'Fresh chat ready! What shall we explore?'
+                    : 'Start a friendly chat with ELYA'}
+                </h3>
+                <p className="text-xs sm:text-sm text-ink-muted max-w-md">
+                  Type a message below, attach a document, or tap the microphone to talk.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 max-w-xl">
+                {STARTER_PROMPTS.map(prompt => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => onSendMessage(prompt)}
+                    className="px-3.5 py-2 rounded-2xl bg-surface hover:bg-hover border border-edge text-xs font-semibold text-ink transition-colors cursor-pointer shadow-xs"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map(msg => {
+              const isUser = msg.role === 'user';
               return (
                 <div
-                  key={message.id}
-                  className={`flex gap-3.5 group ${isAssistant ? 'items-start' : 'items-start justify-end'}`}
+                  key={msg.id}
+                  className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
-                  {isAssistant && (
-                    <div className="shrink-0 mt-0.5">
+                  {!isUser && (
+                    <div className="mt-1 shrink-0">
                       <ElyaMascot
-                        expression={
-                          isLastMessage && isIdle && !isStreaming
-                            ? 'sleepy'
-                            : messageExpression
-                        }
-                        size={44}
-                        animated={isLastMessage && !isStreaming}
-                        priority={isLastMessage}
+                        expression="happy"
+                        size={36}
+                        variant="badge"
+                        animated={false}
                       />
                     </div>
                   )}
 
-                  <div className={`space-y-2 max-w-[85%] ${isAssistant ? 'flex-1' : ''}`}>
-                    {/* Message Bubble */}
+                  <div className={`max-w-[88%] sm:max-w-[82%] space-y-1.5 ${isUser ? 'items-end' : ''}`}>
                     <div
-                      className={`p-4 rounded-2xl ${
-                        isAssistant
-                          ? 'bg-surface border border-edge text-slate-100 shadow-sm'
-                          : 'bg-blue-600/20 border border-blue-500/45 text-slate-100 ml-auto'
+                      className={`rounded-2xl px-4 py-3 ${
+                        isUser
+                          ? 'bg-[#B8A1E3]/25 dark:bg-[#B8A1E3]/20 border border-[#B8A1E3]/50 text-ink text-[15px] leading-relaxed whitespace-pre-wrap'
+                          : 'bg-surface border border-edge text-ink shadow-xs'
                       }`}
                     >
-                      {message.metadata?.thoughtProcess && (
-                        <div className="mb-3 border-b border-edge pb-2">
-                          <button
-                            onClick={() =>
-                              setExpandedThoughts(prev => ({
-                                ...prev,
-                                [message.id]: !prev[message.id],
-                              }))
-                            }
-                            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-violet-300 transition-colors cursor-pointer"
-                          >
-                            <BrainCircuit className="w-3.5 h-3.5 text-violet-300" />
-                            <span className="font-mono">ELYA Reasoning Process</span>
-                            {expandedThoughts[message.id] ? (
-                              <ChevronDown className="w-3 h-3" />
-                            ) : (
-                              <ChevronRight className="w-3 h-3" />
-                            )}
-                          </button>
-                          {expandedThoughts[message.id] && (
-                            <div className="mt-2 p-2.5 rounded bg-canvas border border-edge text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
-                              {message.metadata.thoughtProcess}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <MarkdownView content={message.content} />
+                      {isUser ? msg.content : <MarkdownView content={msg.content} />}
                     </div>
 
-                    {/* Metadata & Actions Toolbar */}
-                    {isAssistant && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
-                        <div className="flex items-center gap-2 text-[11px] font-mono">
-                          {message.metadata?.model && (
-                            <span className="text-blue-300 font-medium">{message.metadata.model}</span>
-                          )}
-                          {message.metadata?.tokensPerSecond && (
+                    {/* Assistant Response Toolbar */}
+                    {!isUser && (
+                      <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-ink-muted">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg.id, msg.content)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-hover hover:text-ink transition-colors cursor-pointer"
+                          title="Copy response"
+                        >
+                          {copiedId === msg.id ? (
                             <>
-                              <span className="text-slate-600">·</span>
-                              <span className="text-violet-300 font-semibold">{message.metadata.tokensPerSecond} t/s</span>
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">Copied</span>
                             </>
-                          )}
-                          {message.metadata?.inferenceTimeMs && (
+                          ) : (
                             <>
-                              <span className="text-slate-600">·</span>
-                              <span className="text-emerald-300">{(message.metadata.inferenceTimeMs / 1000).toFixed(2)}s</span>
-                            </>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => handleCopyMessage(message.id, message.content)}
-                            className="p-1.5 rounded hover:bg-hover hover:text-white text-slate-400 transition-colors cursor-pointer"
-                            title="Copy message"
-                          >
-                            {copiedId === message.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            ) : (
                               <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
 
-                          <button
-                            onClick={() => handleSpeak(message.id, message.content)}
-                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
-                              isSpeaking ? 'text-violet-300 bg-elevated' : 'text-slate-400 hover:text-white'
-                            }`}
-                            title={isSpeaking ? 'Stop speech' : 'Read aloud with ELYA Voice'}
-                          >
-                            {isSpeaking ? (
-                              <VolumeX className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-                            ) : (
-                              <Volume2 className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSpeak(msg.content)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-hover hover:text-ink transition-colors cursor-pointer"
+                          title="Read aloud"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>Speak</span>
+                        </button>
 
+                        {msg.id === lastAssistantMsgId && !isStreaming && (
                           <button
+                            type="button"
                             onClick={onRegenerate}
-                            className="p-1.5 rounded hover:bg-hover hover:text-white text-neutral-400 transition-colors cursor-pointer"
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-hover hover:text-ink transition-colors cursor-pointer"
                             title="Regenerate response"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Regenerate</span>
                           </button>
+                        )}
 
+                        <div className="flex items-center gap-0.5 ml-auto">
                           <button
-                            onClick={() => onFeedback(message.id, 'like')}
-                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
-                              message.metadata?.feedback === 'like' ? 'text-emerald-400' : 'text-neutral-400 hover:text-white'
+                            type="button"
+                            onClick={() => onFeedback(msg.id, 'like')}
+                            aria-label="Helpful response"
+                            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                              msg.metadata?.feedback === 'like'
+                                ? 'text-cta bg-elevated'
+                                : 'hover:bg-hover hover:text-ink'
                             }`}
-                            title="Good response"
                           >
                             <ThumbsUp className="w-3.5 h-3.5" />
                           </button>
-
                           <button
-                            onClick={() => onFeedback(message.id, 'dislike')}
-                            className={`p-1.5 rounded hover:bg-hover transition-colors cursor-pointer ${
-                              message.metadata?.feedback === 'dislike' ? 'text-rose-400' : 'text-neutral-400 hover:text-white'
+                            type="button"
+                            onClick={() => onFeedback(msg.id, 'dislike')}
+                            aria-label="Not helpful response"
+                            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                              msg.metadata?.feedback === 'dislike'
+                                ? 'text-rose-500 bg-elevated'
+                                : 'hover:bg-hover hover:text-ink'
                             }`}
-                            title="Poor response"
                           >
                             <ThumbsDown className="w-3.5 h-3.5" />
                           </button>
@@ -544,183 +517,145 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   </div>
                 </div>
               );
-            })}
+            })
+          )}
 
-            {/* Real-time Streaming Response Message */}
-            {isStreaming && (
-              <div className="flex gap-3.5 items-start">
-                <div className="shrink-0 mt-0.5">
-                  <ElyaMascot
-                    expression="thinking"
-                    size={52}
-                    animated
-                    isStreaming
-                    priority
-                  />
-                </div>
-                <div className="flex-1 space-y-2">
-                  <div className="p-4 rounded-2xl bg-surface border border-[#268CFF]/35 text-slate-100 shadow-sm relative">
-                    {streamingNotice && (
-                      <div className="mb-2 text-xs font-mono text-[#55DFFF] flex items-center gap-2 bg-[#080F2B] p-2 rounded-xl border border-[#268CFF]/35">
-                        <ElyaMascot expression="surprised" size={28} animated />
-                        <span>{streamingNotice}</span>
-                      </div>
-                    )}
-                    <MarkdownView content={streamingContent || 'ELYA is thinking through your request...'} />
-                    <span className="inline-block w-2 h-4 ml-1 bg-[#55DFFF] animate-pulse align-middle" />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400 font-mono px-1">
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#268CFF] animate-ping" />
-                    <span>Thinking with <strong className="text-[#55DFFF]">{currentModelInfo?.name || activeModel}</strong>...</span>
-                  </div>
-                </div>
+          {/* Streaming Indicator */}
+          {isStreaming && (
+            <div className="flex gap-3 justify-start animate-fadeIn">
+              <div className="mt-1 shrink-0">
+                <ElyaMascot
+                  expression="thinking"
+                  size={36}
+                  variant="badge"
+                  isStreaming
+                  animated
+                />
               </div>
-            )}
-
-            {/* Friendly Error Card with Crying Mascot */}
-            {streamError && !isStreaming && (
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#080F2B]/90 border border-[#B9A7FF]/40 shadow-lg animate-fadeIn">
-                <ElyaMascot expression="crying" size={64} animated priority />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#B9A7FF]">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Oops, something interrupted that request</span>
+              <div className="max-w-[88%] sm:max-w-[82%] rounded-2xl bg-surface border border-edge px-4 py-3 text-ink shadow-xs">
+                {streamingContent ? (
+                  <MarkdownView content={streamingContent} />
+                ) : (
+                  <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted py-1">
+                    <span className="inline-block w-2 h-2 rounded-full bg-[#B8A1E3] animate-pulse" />
+                    <span>ELYA is thinking...</span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed break-words">
-                    {streamError}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={onRegenerate}
-                    className="px-3 py-1.5 rounded-lg bg-[#268CFF] hover:bg-[#55DFFF] hover:text-[#080F2B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    Try Again
-                  </button>
-                  {onClearError && (
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Friendly Error Display */}
+          {streamError && !isStreaming && (
+            <div className="p-4 rounded-2xl bg-surface border border-rose-300/70 dark:border-rose-700/60 shadow-sm flex items-start gap-3 animate-fadeIn">
+              <ElyaMascot expression="crying" size={48} animated={false} />
+              <div className="flex-1 min-w-0 space-y-2">
+                <p className="text-xs sm:text-sm font-semibold text-ink leading-relaxed">
+                  {streamError}
+                </p>
+                <div className="flex items-center gap-2">
+                  {lastUserMsg && (
                     <button
-                      onClick={onClearError}
-                      className="px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-hover text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                      type="button"
+                      onClick={() => {
+                        onClearError();
+                        onRegenerate();
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors"
                     >
-                      Dismiss
+                      Try Again
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={onClearError}
+                    className="px-3 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink cursor-pointer transition-colors"
+                  >
+                    Dismiss
+                  </button>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            <div ref={messagesEndRef} />
-          </div>
-        )}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      {/* Chat Input Floating Container */}
-      <div className="p-4 md:px-8 border-t border-edge bg-surface/95 backdrop-blur-md">
-        <div className="max-w-3xl mx-auto space-y-2">
+      {/* Bottom Composer */}
+      <div className="px-4 sm:px-6 pb-4 pt-2 shrink-0">
+        <div className="max-w-3xl mx-auto">
           {attachedDocument && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/35 text-emerald-300 text-xs w-fit">
-              <FileText className="w-3.5 h-3.5" />
-              <span className="font-semibold truncate max-w-[200px]">{attachedDocument.name}</span>
-              <span className="text-[10px] opacity-80 font-mono">({Math.ceil(attachedDocument.fileSize / 1024)} KB)</span>
+            <div className="mb-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-edge text-xs text-ink shadow-xs">
+              <FileText className="w-3.5 h-3.5 text-cta" />
+              <span className="font-bold truncate max-w-[220px]">{attachedDocument.name}</span>
               <button
+                type="button"
                 onClick={onRemoveAttachedDocument}
-                className="text-slate-300 hover:text-white ml-1 cursor-pointer font-bold"
+                aria-label="Remove attached document"
+                className="text-ink-muted hover:text-ink cursor-pointer"
               >
-                ×
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          <div className="relative rounded-2xl bg-elevated border border-edge focus-within:border-blue-400 shadow-lg transition-all">
+          <div className="flex items-end gap-2 bg-surface border border-edge focus-within:border-[#B8A1E3] rounded-2xl p-2 shadow-sm transition-colors">
+            <button
+              type="button"
+              onClick={onOpenDocuments}
+              title="Attach document"
+              aria-label="Attach document"
+              className="p-2 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer shrink-0"
+            >
+              <Paperclip className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenVoice}
+              title="Voice input"
+              aria-label="Voice input"
+              className="p-2 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer shrink-0"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
+
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={e => setInput(e.target.value)}
+              onChange={handleInputResize}
               onKeyDown={handleKeyDown}
-              placeholder={
-                isListening
-                  ? 'Listening to microphone... Speak clearly.'
-                  : `Message ELYA AI (${activeMode} mode, ${currentModelInfo?.name || activeModel})...`
-              }
+              placeholder="Message ELYA..."
               rows={1}
-              className="w-full bg-transparent px-4 pt-3.5 pb-12 text-sm text-slate-100 placeholder-slate-500 resize-none focus:outline-none min-h-[54px] max-h-[220px]"
+              className="flex-1 bg-transparent py-2 px-1 text-sm text-ink placeholder-ink-muted focus:outline-none resize-none max-h-40 leading-relaxed"
             />
 
-            <div className="absolute left-3 bottom-2.5 right-3 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={onOpenDocuments}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-hover transition-colors cursor-pointer"
-                  title="Attach Document (PDF, TXT, MD, Code)"
-                >
-                  <Paperclip className="w-4 h-4" />
-                </button>
-
-                <button
-                  onClick={toggleVoiceDictation}
-                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                    isListening
-                      ? 'text-rose-400 bg-rose-950/60 ring-1 ring-rose-500 animate-pulse'
-                      : 'text-slate-400 hover:text-violet-300 hover:bg-hover'
-                  }`}
-                  title={isListening ? 'Stop microphone dictation' : 'Speak message (Voice STT)'}
-                >
-                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                </button>
-
-                <button
-                  onClick={onOpenVoice}
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-hover border border-edge text-emerald-300 hover:text-violet-300 text-[11px] font-bold transition-colors cursor-pointer"
-                  title="Open J.A.R.V.I.S. Voice Chamber"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-ping" />
-                  <span>Voice Room</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {input.length > 0 && (
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {input.length} chars
-                  </span>
-                )}
-
-                {isStreaming ? (
-                  <button
-                    onClick={onStopGeneration}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer"
-                    title="Stop response generation"
-                  >
-                    <Square className="w-3.5 h-3.5 fill-current" />
-                    <span>Stop</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleSend}
-                    disabled={!input.trim() && !attachedDocument}
-                    className={`p-2 rounded-xl transition-all cursor-pointer ${
-                      input.trim() || attachedDocument
-                        ? 'bg-gradient-to-r from-blue-600 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold shadow-md'
-                        : 'bg-surface text-slate-600 cursor-not-allowed border border-edge'
-                    }`}
-                    title="Send message (Enter)"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="text-center text-[10px] text-slate-500 flex items-center justify-center gap-2">
-            <span className="text-violet-300/90 font-semibold">ELYA AI</span>
-            <span>·</span>
-            <span>Cute Elf Companion Platform</span>
-            <span>·</span>
-            <span>Ollama Local LLM + Cloud Hybrid</span>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={onStopGeneration}
+                aria-label="Stop response"
+                title="Stop generating"
+                className="p-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white cursor-pointer shrink-0 transition-colors"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!input.trim() && !attachedDocument}
+                aria-label="Send message"
+                title="Send message"
+                className="p-2.5 rounded-xl bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] hover:brightness-95 text-[#40334F] font-bold disabled:opacity-40 cursor-pointer shrink-0 transition-all shadow-xs"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

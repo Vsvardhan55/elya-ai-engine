@@ -3,7 +3,7 @@
   "productName": "ELYA AI",
   "private": true,
   "version": "1.0.0",
-  "description": "ELYA AI - Personal AI Assistant & Local LLM Desktop Platform",
+  "description": "ELYA AI - Simple Cloud Personal AI Companion",
   "author": "ELYA AI",
   "type": "module",
   "main": "electron/main.cjs",
@@ -24,7 +24,6 @@
     "@tailwindcss/vite": "^4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.1",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.2.3",
@@ -34,7 +33,6 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "three": "^0.187.0",
     "vite": "^8.3.0"
   },
   "devDependencies": {

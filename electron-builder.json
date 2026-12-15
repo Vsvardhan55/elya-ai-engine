@@ -17,21 +17,7 @@
     "public/**/*",
     "package.json",
     "!dist-electron/**/*",
-    "!voice_service/**/*",
     "!data/**/*"
-  ],
-  "extraResources": [
-    {
-      "from": "voice_service",
-      "to": "voice_service",
-      "filter": [
-        "**/*",
-        "!venv/**/*",
-        "!.venv/**/*",
-        "!__pycache__/**/*",
-        "!*.pyc"
-      ]
-    }
   ],
   "win": {
     "icon": "build/icon.ico",

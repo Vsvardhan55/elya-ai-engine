@@ -1,15 +1,52 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --elya-canvas: #fdf9ff;
+  --elya-surface: #ffffff;
+  --elya-elevated: #f7f1fc;
+  --elya-hover: #efe4fa;
+  --elya-edge: #e8dcf7;
+  --elya-ink: #40334f;
+  --elya-ink-muted: #705e86;
+  --elya-primary: #b8a1e3;
+  --elya-secondary: #f6c6d8;
+  --elya-accent: #b9ddf5;
+  --elya-cta: #7e61bf;
+  --elya-cta-hover: #6c4fb0;
+}
+
+.dark {
+  --elya-canvas: #151026;
+  --elya-surface: #1f1838;
+  --elya-elevated: #282047;
+  --elya-hover: #33295c;
+  --elya-edge: #413572;
+  --elya-ink: #f4eeff;
+  --elya-ink-muted: #bfb1d9;
+  --elya-primary: #b8a1e3;
+  --elya-secondary: #f6c6d8;
+  --elya-accent: #b9ddf5;
+  --elya-cta: #9575d6;
+  --elya-cta-hover: #a78be3;
+}
 
 @theme {
   --font-sans: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Unified Combined Violet + Green + Blue Theme Palette */
-  --color-canvas: #060d18;
-  --color-surface: #0a1424;
-  --color-elevated: #101e36;
-  --color-hover: #172a4a;
-  --color-edge: #1e3761;
+  --color-canvas: var(--elya-canvas);
+  --color-surface: var(--elya-surface);
+  --color-elevated: var(--elya-elevated);
+  --color-hover: var(--elya-hover);
+  --color-edge: var(--elya-edge);
+  --color-ink: var(--elya-ink);
+  --color-ink-muted: var(--elya-ink-muted);
+  --color-brand: var(--elya-primary);
+  --color-blush: var(--elya-secondary);
+  --color-sky: var(--elya-accent);
+  --color-cta: var(--elya-cta);
+  --color-cta-hover: var(--elya-cta-hover);
 }
 
 @layer base {
@@ -23,9 +60,10 @@
   }
 
   body {
-    background-color: #060d18;
-    color: #f1f5f9;
+    background-color: var(--elya-canvas);
+    color: var(--elya-ink);
     overflow-x: hidden;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   code,
@@ -35,8 +73,8 @@
   }
 
   ::selection {
-    background-color: rgba(139, 92, 246, 0.30);
-    color: #ddd6fe;
+    background-color: rgba(184, 161, 227, 0.35);
+    color: var(--elya-ink);
   }
 }
 
@@ -51,15 +89,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(96, 165, 250, 0.25);
+  background: rgba(184, 161, 227, 0.42);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.55);
+  background: rgba(149, 117, 214, 0.65);
 }
 
-/* Animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -71,42 +108,21 @@
   }
 }
 
-@keyframes pulse-slow {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.06);
-    opacity: 1;
-  }
-}
-
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .animate-fadeIn {
   animation: fadeIn 0.22s ease-out forwards;
 }
 
-.animate-pulse-slow {
-  animation: pulse-slow 4s ease-in-out infinite;
-}
-
-.animate-spin-slow {
-  animation: spin-slow 20s linear infinite;
-}
-
-/* Combined Violet, Green, and Blue Ambient Glow */
-.tri-glow-backdrop {
+/* Soft Lavender Dream Pastel Backdrop */
+.lavender-backdrop {
   background:
-    radial-gradient(ellipse 60% 55% at 50% -10%, rgba(37, 99, 235, 0.24), transparent 70%),
-    radial-gradient(ellipse 35% 40% at 30% 10%, rgba(16, 185, 129, 0.12), transparent 65%),
-    radial-gradient(ellipse 35% 40% at 70% 10%, rgba(139, 92, 246, 0.16), transparent 65%);
+    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.28), transparent 72%),
+    radial-gradient(ellipse 40% 42% at 22% 14%, rgba(246, 198, 216, 0.26), transparent 68%),
+    radial-gradient(ellipse 40% 42% at 78% 14%, rgba(185, 221, 245, 0.26), transparent 68%);
+}
+
+.dark .lavender-backdrop {
+  background:
+    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.22), transparent 72%),
+    radial-gradient(ellipse 40% 42% at 22% 14%, rgba(246, 198, 216, 0.14), transparent 68%),
+    radial-gradient(ellipse 40% 42% at 78% 14%, rgba(185, 221, 245, 0.14), transparent 68%);
 }

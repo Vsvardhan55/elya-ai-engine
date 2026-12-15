@@ -1,12 +1,5 @@
 import React, { useState } from 'react';
-import {
-  User as UserIcon,
-  Lock,
-  Mail,
-  X,
-  ArrowRight,
-  KeyRound,
-} from 'lucide-react';
+import { User as UserIcon, Lock, Mail, X, ArrowRight, KeyRound } from 'lucide-react';
 import { User } from '../types';
 import { api } from '../services/api';
 import { ElyaMascot } from './ElyaMascot';
@@ -49,7 +42,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose();
       }
     } catch (err: any) {
-      setError(err.message || 'Authentication failed');
+      setError(err.message || 'Sign in failed');
     } finally {
       setLoading(false);
     }
@@ -63,23 +56,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onAuthSuccess(res.user);
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Demo login failed');
+      setError(err.message || 'Demo sign in failed');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
-      <div className="relative w-full max-w-md bg-surface border border-edge rounded-2xl shadow-2xl overflow-hidden p-6 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#40334F]/40 dark:bg-black/75 backdrop-blur-md animate-fadeIn select-none">
+      <div className="relative w-full max-w-md bg-surface border border-edge rounded-3xl shadow-2xl overflow-hidden p-6 space-y-5">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-hover transition-colors cursor-pointer"
+          aria-label="Close sign in dialog"
+          className="absolute right-4 top-4 p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Brand Heading */}
+        {/* Heading */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-1">
             <ElyaMascot
@@ -89,26 +84,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               priority
             />
           </div>
-          <h2 className="text-xl font-extrabold text-slate-100">
-            {isRegister ? 'Join ELYA AI' : 'Welcome to ELYA AI'}
+          <h2 className="text-xl font-extrabold text-ink">
+            {isRegister ? 'Create Your ELYA Account' : 'Welcome Back to ELYA'}
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-muted">
             {isRegister
-              ? 'Create a private personal AI workspace with your Elf companion.'
-              : 'Sign in to access your local conversations, memories, and documents.'}
+              ? 'Save your personal chats, memories, and documents in one place.'
+              : 'Sign in to access your saved chats, memories, and documents.'}
           </p>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex p-1 bg-elevated border border-edge rounded-xl text-xs font-semibold">
+        {/* Mode Switcher */}
+        <div className="flex p-1 bg-elevated border border-edge rounded-2xl text-xs font-bold">
           <button
             type="button"
             onClick={() => {
               setIsRegister(false);
               setError('');
             }}
-            className={`flex-1 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              !isRegister ? 'bg-gradient-to-r from-blue-600 to-emerald-500 text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2 rounded-xl transition-all cursor-pointer ${
+              !isRegister
+                ? 'bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] shadow-xs'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Sign In
@@ -119,8 +116,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setIsRegister(true);
               setError('');
             }}
-            className={`flex-1 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              isRegister ? 'bg-gradient-to-r from-blue-600 to-emerald-500 text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2 rounded-xl transition-all cursor-pointer ${
+              isRegister
+                ? 'bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] shadow-xs'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Create Account
@@ -128,7 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-800/50 text-rose-300 text-xs">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-200 text-xs font-medium">
             {error}
           </div>
         )}
@@ -136,47 +135,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {isRegister && (
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-300">Full Name</label>
+              <label className="text-xs font-bold text-ink">Name</label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <UserIcon className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Alex Vance"
+                  placeholder="Your name"
                   required
-                  className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-400"
+                  className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
                 />
               </div>
             </div>
           )}
 
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-300">Email Address</label>
+            <label className="text-xs font-bold text-ink">Email</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Mail className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="you@domain.com"
                 required
-                className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-400"
+                className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-300">Password</label>
+            <label className="text-xs font-bold text-ink">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
               <input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-400"
+                className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
               />
             </div>
           </div>
@@ -184,26 +183,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold text-xs shadow-lg transition-all cursor-pointer disabled:opacity-50 mt-1"
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-cta hover:bg-cta-hover text-white font-bold text-xs shadow-sm transition-all cursor-pointer disabled:opacity-50 mt-1"
           >
-            <span>{loading ? 'Authenticating...' : isRegister ? 'Register Account' : 'Sign In'}</span>
+            <span>{loading ? 'Signing in...' : isRegister ? 'Create Account' : 'Sign In'}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
 
-        <div className="pt-2 border-t border-edge space-y-2">
+        <div className="pt-2 border-t border-edge">
           <button
             type="button"
             onClick={handleDemoLogin}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-slate-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-ink text-xs font-semibold transition-colors cursor-pointer"
           >
-            <KeyRound className="w-3.5 h-3.5 text-violet-300" />
-            <span>One-Click Demo Account (Alex Vance)</span>
+            <KeyRound className="w-3.5 h-3.5 text-cta" />
+            <span>Continue with Demo Profile (Alex Vance)</span>
           </button>
-          <p className="text-[10px] text-center text-slate-500">
-            Encrypted with bcrypt and secured with JWT tokens.
-          </p>
         </div>
       </div>
     </div>

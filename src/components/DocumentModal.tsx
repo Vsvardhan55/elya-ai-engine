@@ -1,13 +1,5 @@
 import React, { useState, useRef } from 'react';
-import {
-  FileText,
-  Upload,
-  Trash2,
-  X,
-  Check,
-  Sparkles,
-  BookOpen,
-} from 'lucide-react';
+import { FileText, Upload, Trash2, X, Check, Sparkles, BookOpen } from 'lucide-react';
 import { DocumentItem } from '../types';
 import { api } from '../services/api';
 
@@ -19,6 +11,28 @@ interface DocumentModalProps {
   onDocumentDeleted: (id: string) => void;
   onAttachDocument: (doc: DocumentItem) => void;
   attachedDocId?: string | null;
+}
+
+export async function extractDocumentText(file: File): Promise<string> {
+  if (
+    file.type.includes('text') ||
+    file.name.endsWith('.md') ||
+    file.name.endsWith('.json') ||
+    file.name.endsWith('.ts') ||
+    file.name.endsWith('.js') ||
+    file.name.endsWith('.py') ||
+    file.name.endsWith('.csv')
+  ) {
+    return file.text();
+  }
+  if (file.type.includes('pdf') || file.name.endsWith('.pdf')) {
+    const raw = await file.text().catch(() => '');
+    const extracted = raw.replace(/[^\x20-\x7E\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    return extracted.length > 50
+      ? extracted
+      : `Uploaded PDF document: ${file.name} (${Math.ceil(file.size / 1024)} KB).`;
+  }
+  return file.text().catch(() => `Uploaded file: ${file.name}`);
 }
 
 export const DocumentModal: React.FC<DocumentModalProps> = ({
@@ -42,29 +56,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
     setIsUploading(true);
     setUploadError('');
     try {
-      let textContent = '';
-
-      if (
-        file.type.includes('text') ||
-        file.name.endsWith('.md') ||
-        file.name.endsWith('.json') ||
-        file.name.endsWith('.ts') ||
-        file.name.endsWith('.js') ||
-        file.name.endsWith('.py') ||
-        file.name.endsWith('.csv')
-      ) {
-        textContent = await file.text();
-      } else if (file.type.includes('pdf') || file.name.endsWith('.pdf')) {
-        const raw = await file.text().catch(() => '');
-        const extracted = raw.replace(/[^\x20-\x7E\n]/g, ' ').replace(/\s+/g, ' ');
-        textContent =
-          extracted.length > 50
-            ? extracted
-            : `Extracted PDF document: ${file.name}\nSize: ${file.size} bytes.\n[Grounded PDF Knowledge Document Chunk]`;
-      } else {
-        textContent = await file.text().catch(() => `Uploaded file: ${file.name}`);
-      }
-
+      const textContent = await extractDocumentText(file);
       const newDoc = await api.uploadDocument({
         name: file.name,
         textContent,
@@ -90,34 +82,36 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
-      <div className="relative w-full max-w-3xl bg-surface border border-edge rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#40334F]/40 dark:bg-black/75 backdrop-blur-md animate-fadeIn select-none">
+      <div className="relative w-full max-w-2xl bg-surface border border-edge rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 px-6 border-b border-edge">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-edge">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-[#B9DDF5]/45 dark:bg-[#B9DDF5]/20 text-ink">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-slate-100">Document Intelligence Center</h2>
-              <p className="text-xs text-slate-400">
-                Upload PDFs, Markdown, TXT, or Code files for grounded semantic analysis.
+              <h2 className="text-sm font-extrabold text-ink">Attach a Document</h2>
+              <p className="text-xs text-ink-muted">
+                Upload a TXT, Markdown, PDF, CSV, or code file to chat with ELYA about it.
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-hover transition-colors cursor-pointer"
+            aria-label="Close document picker"
+            className="p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {uploadError && (
-            <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-800/50 text-rose-300 text-xs">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-200 text-xs">
               {uploadError}
             </div>
           )}
@@ -131,10 +125,10 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+            className={`border-2 border-dashed rounded-2xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
               isDragging
-                ? 'border-emerald-400 bg-emerald-500/10'
-                : 'border-edge hover:border-blue-400/60 bg-elevated/60'
+                ? 'border-cta bg-elevated'
+                : 'border-edge hover:border-cta/60 bg-elevated/60'
             }`}
           >
             <input
@@ -148,29 +142,29 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
               }}
               className="hidden"
             />
-            <div className="w-12 h-12 rounded-xl bg-elevated border border-edge flex items-center justify-center mb-3 text-violet-300 shadow-md">
-              <Upload className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-2xl bg-surface border border-edge flex items-center justify-center mb-2.5 text-cta shadow-xs">
+              <Upload className="w-5 h-5" />
             </div>
-            <p className="text-sm font-bold text-slate-200">
-              {isUploading ? 'Parsing document chunks...' : 'Click or drag files here to upload'}
+            <p className="text-sm font-bold text-ink">
+              {isUploading ? 'Reading file...' : 'Click or drop a file here'}
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              Supports PDF, TXT, Markdown (.md), JSON, and Source Code (.py, .ts, .js)
+            <p className="text-xs text-ink-muted mt-1">
+              Supports PDF, TXT, Markdown, JSON, CSV, and code files
             </p>
           </div>
 
-          {/* Document Library */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider font-mono">
-              Knowledge Documents ({documents.length})
+          {/* Saved Documents */}
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-extrabold text-ink-muted">
+              Saved Documents ({documents.length})
             </h3>
 
             {documents.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500 border border-edge rounded-xl">
-                No documents uploaded yet. Upload a document to ask questions and extract insights.
+              <div className="p-6 text-center text-xs text-ink-muted border border-edge rounded-2xl bg-elevated/40">
+                No documents uploaded yet.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5">
+              <div className="space-y-2">
                 {documents.map(doc => {
                   const isAttached = attachedDocId === doc.id;
                   const isSelected = selectedDoc?.id === doc.id;
@@ -179,23 +173,21 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
                     <div
                       key={doc.id}
                       onClick={() => setSelectedDoc(doc)}
-                      className={`p-3.5 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-elevated border-blue-400 shadow-md'
+                          ? 'bg-elevated border-cta'
                           : 'bg-elevated/60 hover:bg-hover border-edge'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="p-2 rounded-lg bg-surface border border-edge text-blue-300 shrink-0">
+                        <div className="p-2 rounded-xl bg-surface border border-edge text-cta shrink-0">
                           <BookOpen className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-100 truncate">{doc.name}</p>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono mt-0.5">
+                          <p className="text-xs font-bold text-ink truncate">{doc.name}</p>
+                          <div className="flex items-center gap-2 text-[11px] text-ink-muted mt-0.5 tabular-nums">
                             <span>{Math.ceil(doc.fileSize / 1024)} KB</span>
-                            <span>·</span>
-                            <span className="text-violet-300">{doc.chunksCount} chunks</span>
-                            <span>·</span>
+                            <span aria-hidden="true">·</span>
                             <span>{new Date(doc.uploadedAt).toLocaleDateString()}</span>
                           </div>
                         </div>
@@ -203,15 +195,16 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
 
                       <div className="flex items-center gap-2 shrink-0">
                         <button
+                          type="button"
                           onClick={e => {
                             e.stopPropagation();
                             onAttachDocument(doc);
                             onClose();
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                             isAttached
-                              ? 'bg-emerald-950/60 border border-emerald-500/50 text-emerald-300'
-                              : 'bg-gradient-to-r from-blue-600 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white'
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400/50 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-cta hover:bg-cta-hover text-white'
                           }`}
                         >
                           {isAttached ? (
@@ -221,20 +214,22 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
                             </>
                           ) : (
                             <>
-                              <Sparkles className="w-3.5 h-3.5 text-violet-300" />
-                              <span>Attach to Chat</span>
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Attach</span>
                             </>
                           )}
                         </button>
 
                         <button
+                          type="button"
                           onClick={e => {
                             e.stopPropagation();
                             onDocumentDeleted(doc.id);
                             if (selectedDoc?.id === doc.id) setSelectedDoc(null);
                           }}
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-surface transition-colors cursor-pointer"
+                          className="p-1.5 rounded-xl text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface transition-colors cursor-pointer"
                           title="Delete document"
+                          aria-label="Delete document"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -248,17 +243,13 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
 
           {selectedDoc && (
             <div className="space-y-2 border-t border-edge pt-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-neutral-200 font-mono">
-                  Preview: {selectedDoc.name}
-                </span>
-                <span className="text-[11px] text-neutral-400 font-mono">
-                  {selectedDoc.textContent.length} characters
-                </span>
+              <div className="flex items-center justify-between text-xs text-ink-muted">
+                <span className="font-bold text-ink">{selectedDoc.name}</span>
+                <span className="tabular-nums">{selectedDoc.textContent.length} characters</span>
               </div>
-              <div className="p-3 rounded-xl bg-canvas border border-edge text-xs font-mono text-neutral-300 max-h-48 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
-                {selectedDoc.textContent.slice(0, 3000)}
-                {selectedDoc.textContent.length > 3000 && '\n\n... [Content truncated for preview]'}
+              <div className="p-3 rounded-xl bg-canvas border border-edge text-xs font-mono text-ink max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
+                {selectedDoc.textContent.slice(0, 2500)}
+                {selectedDoc.textContent.length > 2500 && '\n\n... [Preview truncated]'}
               </div>
             </div>
           )}

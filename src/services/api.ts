@@ -1,17 +1,26 @@
-import { User, Conversation, Message, ModelInfo, MemoryItem, DocumentItem, OllamaStatus } from '../types';
+import { User, Conversation, Message, MemoryItem, DocumentItem, AiStatus, AssistantMode } from '../types';
 
-const TOKEN_KEY = 'elya_auth_token';
+let inMemoryAuthToken: string | null = null;
+
+// Clean up any legacy browser token key so tokens remain strictly in memory
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem('elya_auth_token');
+  } catch {
+    // Ignore storage access restrictions
+  }
+}
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return inMemoryAuthToken;
 }
 
 export function setAuthToken(token: string) {
-  localStorage.setItem(TOKEN_KEY, token);
+  inMemoryAuthToken = token;
 }
 
 export function clearAuthToken() {
-  localStorage.removeItem(TOKEN_KEY);
+  inMemoryAuthToken = null;
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -32,7 +41,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(errorBody.error || `HTTP ${response.status}`);
+    throw new Error(errorBody.error || `Request failed (${response.status})`);
   }
 
   return response.json();
@@ -71,15 +80,9 @@ export const api = {
     return res.user;
   },
 
-  // Ollama & Models
-  async getModels(host?: string): Promise<{ models: ModelInfo[]; ollamaOnline: boolean; ollamaHost: string }> {
-    const query = host ? `?host=${encodeURIComponent(host)}` : '';
-    return request<{ models: ModelInfo[]; ollamaOnline: boolean; ollamaHost: string }>(`/api/models${query}`);
-  },
-
-  async getOllamaStatus(host?: string): Promise<OllamaStatus> {
-    const query = host ? `?host=${encodeURIComponent(host)}` : '';
-    return request<OllamaStatus>(`/api/ollama/status${query}`);
+  // Cloud AI Status
+  async getAiStatus(verify = false): Promise<AiStatus> {
+    return request<AiStatus>(verify ? '/api/ai/status?verify=1' : '/api/ai/status');
   },
 
   // Conversations
@@ -143,27 +146,17 @@ export const api = {
     });
   },
 
-  // Stream Chat SSE
+  // Stream Gemini Cloud Chat & Actions via SSE
   async streamChat(
     payload: {
-      conversationId: string;
       messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
-      model: string;
-      mode?: string;
-      temperature?: number;
-      ollamaHost?: string;
+      mode?: AssistantMode;
       documentContext?: string;
     },
     onChunk: (text: string) => void,
-    onDone: (metadata: {
-      model?: string;
-      tokensCount?: number;
-      tokensPerSecond?: number;
-      inferenceTimeMs?: number;
-    }) => void,
+    onDone: () => void,
     onError: (err: Error) => void,
-    abortSignal?: AbortSignal,
-    onNotice?: (notice: string) => void
+    abortSignal?: AbortSignal
   ) {
     const token = getAuthToken();
     const headers: Record<string, string> = {
@@ -180,7 +173,8 @@ export const api = {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`Chat stream failed with status ${response.status}`);
+        const errBody = await response.json().catch(() => null);
+        throw new Error(errBody?.error || 'ELYA is temporarily unavailable. Please try again.');
       }
 
       const reader = response.body.getReader();
@@ -196,28 +190,20 @@ export const api = {
           if (!dataStr) continue;
           try {
             const data = JSON.parse(dataStr);
-            if (data.error) {
-              onError(new Error(data.error));
+            if (data.error && !doneCalled) {
               doneCalled = true;
+              onError(new Error(data.error));
               return;
-            }
-            if (data.notice && onNotice) {
-              onNotice(data.notice);
             }
             if (data.text) {
               onChunk(data.text);
             }
             if (data.done && !doneCalled) {
               doneCalled = true;
-              onDone({
-                model: data.model,
-                tokensCount: data.tokensCount,
-                tokensPerSecond: data.tokensPerSecond,
-                inferenceTimeMs: data.inferenceTimeMs,
-              });
+              onDone();
             }
           } catch {
-            // Ignore partial JSON parsing errors
+            // Ignore partial JSON frames
           }
         }
       };
@@ -241,13 +227,15 @@ export const api = {
       }
 
       if (!doneCalled) {
-        onDone({});
+        onDone();
       }
     } catch (err: unknown) {
-      if ((err as Error)?.name === 'AbortError') {
-        console.log('[StreamChat] Request aborted by user.');
-      } else {
-        onError(err as Error);
+      if ((err as Error)?.name !== 'AbortError') {
+        onError(
+          err instanceof Error
+            ? err
+            : new Error('ELYA is temporarily unavailable. Please try again.')
+        );
       }
     }
   },
@@ -286,10 +274,5 @@ export const api = {
 
   async deleteDocument(id: string): Promise<void> {
     await request(`/api/documents/${id}`, { method: 'DELETE' });
-  },
-
-  // Voice Status
-  async getVoiceStatus(): Promise<{ status: string; service: string; wakeWord: string }> {
-    return request<{ status: string; service: string; wakeWord: string }>('/api/voice/status');
   },
 };
