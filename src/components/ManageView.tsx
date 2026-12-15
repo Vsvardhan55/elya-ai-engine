@@ -26,6 +26,8 @@ import {
   ChevronDown,
   ChevronUp,
   Volume2,
+  KeyRound,
+  Copy,
 } from 'lucide-react';
 import {
   AiStatus,
@@ -39,17 +41,23 @@ import {
 import { api } from '../services/api';
 import { extractDocumentText, validateDocumentFile } from './DocumentModal';
 import { ElyaMascot } from './ElyaMascot';
-
-type ManageSection = 'history' | 'memory' | 'documents' | 'settings';
-
-const PRESET_AVATARS = [
-  { label: 'Waving ELYA', src: '/assets/mascot/waving.png' },
-  { label: 'Happy ELYA', src: '/assets/mascot/happy.png' },
-  { label: 'Excited ELYA', src: '/assets/mascot/excited.png' },
-  { label: 'Thinking ELYA', src: '/assets/mascot/thinking.png' },
-  { label: 'Laughing ELYA', src: '/assets/mascot/laughing.png' },
-  { label: 'Sleepy ELYA', src: '/assets/mascot/sleepy.png' },
-];
+import {
+  COMPANION_CATEGORIES,
+  COMPANION_CHARACTERS,
+  CompanionCategory,
+  resolveUserCompanion,
+} from '../data/companions';
+import {
+  CosmicBadge,
+  CosmicButton,
+  CosmicCard,
+  CosmicInput,
+  CosmicSelect,
+  CosmicTabs,
+  CosmicTextarea,
+  CosmicToggle,
+  ManageSection,
+} from './cosmic';
 
 const LANGUAGE_OPTIONS = [
   'English',
@@ -71,6 +79,8 @@ interface ManageViewProps {
   documents: DocumentItem[];
   theme: ThemeMode;
   aiStatus: AiStatus;
+  activeSection?: ManageSection;
+  onSectionChange?: (section: ManageSection) => void;
   onSelectConversation: (id: string) => void;
   onNewChat: () => void;
   onDeleteConversation: (id: string) => void;
@@ -86,6 +96,7 @@ interface ManageViewProps {
   onUseDocumentInChat: (doc: DocumentItem) => void;
   onUpdateProfile: (updates: Partial<User>) => Promise<void>;
   onOpenAuth: () => void;
+  onOpenRegister: () => void;
   onLogout: () => void;
   onToggleTheme: (nextTheme?: ThemeMode) => void;
   onCheckAiStatus: () => Promise<void>;
@@ -99,6 +110,8 @@ export const ManageView: React.FC<ManageViewProps> = ({
   documents,
   theme,
   aiStatus,
+  activeSection,
+  onSectionChange,
   onSelectConversation,
   onNewChat,
   onDeleteConversation,
@@ -114,11 +127,18 @@ export const ManageView: React.FC<ManageViewProps> = ({
   onUseDocumentInChat,
   onUpdateProfile,
   onOpenAuth,
+  onOpenRegister,
   onLogout,
   onToggleTheme,
   onCheckAiStatus,
 }) => {
-  const [section, setSection] = useState<ManageSection>('history');
+  const [internalSection, setInternalSection] = useState<ManageSection>('history');
+  const section = activeSection ?? internalSection;
+  const setSection = (next: ManageSection) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
+
   const [searchQuery, setSearchQuery] = useState('');
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -137,11 +157,15 @@ export const ManageView: React.FC<ManageViewProps> = ({
   const [addingMemory, setAddingMemory] = useState(false);
   const [memoryError, setMemoryError] = useState('');
 
-  // Profile & Settings state
+  // Profile & Settings -> Personalization state
+  const resolvedCompanion = resolveUserCompanion(user);
   const [profileName, setProfileName] = useState(user?.name || '');
-  const [profileAvatar, setProfileAvatar] = useState(user?.avatar || '/assets/mascot/happy.png');
+  const [profileAvatar, setProfileAvatar] = useState(user?.avatar || resolvedCompanion.image);
+  const [profileCompanionId, setProfileCompanionId] = useState(resolvedCompanion.id);
+  const [companionFilter, setCompanionFilter] = useState<'All' | CompanionCategory>('All');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [copiedAccessId, setCopiedAccessId] = useState(false);
   const [profileError, setProfileError] = useState('');
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -165,8 +189,10 @@ export const ManageView: React.FC<ManageViewProps> = ({
   const docInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const nextComp = resolveUserCompanion(user);
     setProfileName(user?.name || '');
-    setProfileAvatar(user?.avatar || '/assets/mascot/happy.png');
+    setProfileAvatar(user?.avatar || nextComp.image);
+    setProfileCompanionId(nextComp.id);
     setCustomInstructions(user?.customInstructions || '');
     setLanguage(user?.settings?.language || 'English');
     setResponseStyle(user?.settings?.responseStyle || 'balanced');
@@ -180,10 +206,10 @@ export const ManageView: React.FC<ManageViewProps> = ({
   );
 
   const sectionTabs: Array<{ id: ManageSection; label: string; icon: React.ReactNode }> = [
-    { id: 'history', label: 'History', icon: <History className="w-4 h-4" /> },
-    { id: 'memory', label: 'Memory', icon: <Brain className="w-4 h-4" /> },
-    { id: 'documents', label: 'Documents', icon: <FileText className="w-4 h-4" /> },
-    { id: 'settings', label: 'Profile & Settings', icon: <Settings className="w-4 h-4" /> },
+    { id: 'history', label: 'History', icon: <History className="w-3.5 h-3.5" /> },
+    { id: 'memory', label: 'Memory', icon: <Brain className="w-3.5 h-3.5" /> },
+    { id: 'documents', label: 'Documents', icon: <FileText className="w-3.5 h-3.5" /> },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-3.5 h-3.5" /> },
   ];
 
   const handleAddMemory = async (e: React.FormEvent) => {
@@ -255,10 +281,13 @@ export const ManageView: React.FC<ManageViewProps> = ({
     if (!profileName.trim() || savingProfile) return;
     setSavingProfile(true);
     setProfileError('');
+    const chosenCompanion = COMPANION_CHARACTERS.find(c => c.id === profileCompanionId);
     try {
       await onUpdateProfile({
         name: profileName.trim(),
         avatar: profileAvatar,
+        companionId: chosenCompanion?.id || profileCompanionId,
+        companionName: chosenCompanion?.name || resolvedCompanion.name,
       });
       setProfileSaved(true);
       setTimeout(() => setProfileSaved(false), 2000);
@@ -314,103 +343,97 @@ export const ManageView: React.FC<ManageViewProps> = ({
   };
 
   return (
-    <main className="flex-1 overflow-y-auto lavender-backdrop px-4 sm:px-6 py-8">
-      <div className="max-w-4xl mx-auto space-y-6 animate-fadeIn">
+    <main className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-7">
+      <div className="max-w-5xl mx-auto space-y-6 animate-fadeIn">
         {/* Header & Sub-Navigation */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <ElyaMascot expression="happy" size={52} animated priority />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <ElyaMascot
+              expression="happy"
+              customSrc={user ? user.avatar || resolvedCompanion.image : undefined}
+              customAlt={`${resolvedCompanion.name} companion`}
+              size={54}
+              animated
+              priority
+            />
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-ink">Manage My Space</h1>
-              <p className="text-xs sm:text-sm text-ink-muted">
+              <h1 className="text-2xl font-black tracking-tight cosmic-text-gradient">
+                Manage My Space
+              </h1>
+              <p className="text-xs sm:text-sm text-[#A5B4CC]">
                 History, personal memory, documents, preferences, and Cloud AI connection.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-surface border border-edge shadow-xs">
-            {sectionTabs.map(tab => {
-              const active = section === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSection(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] text-[#40334F] shadow-xs'
-                      : 'text-ink-muted hover:text-ink hover:bg-hover'
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <CosmicTabs
+            tabs={sectionTabs}
+            activeTab={section}
+            onChange={setSection}
+            variant="segmented"
+            ariaLabel="Manage workspace sections"
+          />
         </div>
 
         {/* SECTION 1: CHAT HISTORY */}
         {section === 'history' && (
-          <section className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+          <CosmicCard glow="violet" className="p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
-                <input
+              <div className="flex-1 max-w-sm">
+                <CosmicInput
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search conversations..."
-                  className="w-full bg-elevated border border-edge rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
+                  leftIcon={<Search className="w-4 h-4 text-[#718096]" />}
                 />
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onNewChat}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs whitespace-nowrap"
-                >
+                <CosmicButton type="button" variant="primary" size="sm" onClick={onNewChat}>
                   <Plus className="w-3.5 h-3.5" />
                   <span>New Conversation</span>
-                </button>
+                </CosmicButton>
 
                 {conversations.length > 0 && (
                   confirmClearAll ? (
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <CosmicButton
                         type="button"
+                        variant="danger"
+                        size="sm"
                         onClick={() => {
                           onClearAllConversations();
                           setConfirmClearAll(false);
                         }}
-                        className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
                         Confirm Clear All
-                      </button>
-                      <button
+                      </CosmicButton>
+                      <CosmicButton
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setConfirmClearAll(false)}
-                        className="px-3 py-2 rounded-xl bg-elevated border border-edge text-xs font-semibold text-ink cursor-pointer"
                       >
                         Cancel
-                      </button>
+                      </CosmicButton>
                     </div>
                   ) : (
-                    <button
+                    <CosmicButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setConfirmClearAll(true)}
-                      className="px-3 py-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors whitespace-nowrap"
                     >
                       Clear History
-                    </button>
+                    </CosmicButton>
                   )
                 )}
               </div>
             </div>
 
             {filteredConversations.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl bg-elevated/60 border border-edge text-xs text-ink-muted">
+              <div className="p-8 text-center rounded-2xl bg-[#0B1026]/80 border border-[rgba(139,92,246,0.2)] text-xs text-[#A5B4CC]">
                 {searchQuery ? 'No matching conversations found.' : 'No saved conversations yet.'}
               </div>
             ) : (
@@ -422,20 +445,22 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   return (
                     <div
                       key={conv.id}
-                      className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                      className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
                         isActive
-                          ? 'bg-elevated border-[#B8A1E3]'
-                          : 'bg-elevated/50 hover:bg-hover/70 border-edge'
+                          ? 'bg-[#1D1845]/90 border-[#22D3EE]/55 shadow-[0_0_20px_rgba(34,211,238,0.16)]'
+                          : 'bg-[#0B1026]/75 hover:bg-[#17142D]/90 border-[rgba(139,92,246,0.2)]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         {isEditing ? (
                           <div className="flex items-center gap-2">
-                            <input
+                            <CosmicInput
                               type="text"
                               value={editTitle}
                               onChange={e => setEditTitle(e.target.value)}
                               autoFocus
+                              wrapperClassName="flex-1"
+                              className="py-1.5 text-xs font-bold"
                               onKeyDown={e => {
                                 if (e.key === 'Enter' && editTitle.trim()) {
                                   onRenameConversation(conv.id, editTitle.trim());
@@ -443,7 +468,6 @@ export const ManageView: React.FC<ManageViewProps> = ({
                                 }
                                 if (e.key === 'Escape') setEditingConvId(null);
                               }}
-                              className="flex-1 bg-surface border border-cta rounded-lg px-2.5 py-1 text-xs font-bold text-ink focus:outline-none"
                             />
                             <button
                               type="button"
@@ -452,40 +476,49 @@ export const ManageView: React.FC<ManageViewProps> = ({
                                 setEditingConvId(null);
                               }}
                               aria-label="Save title"
-                              className="p-1.5 rounded-lg bg-cta text-white cursor-pointer"
+                              className="p-2 rounded-xl bg-gradient-to-r from-[#22D3EE] to-[#8B5CF6] text-[#070716] cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingConvId(null)}
                               aria-label="Cancel rename"
-                              className="p-1.5 rounded-lg bg-surface border border-edge text-ink-muted cursor-pointer"
+                              className="p-2 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.3)] text-[#A5B4CC] hover:text-[#F8FAFC] cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
                           <>
-                            <p className="text-sm font-extrabold text-ink truncate">{conv.title}</p>
-                            <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-extrabold text-[#F8FAFC] truncate">
+                                {conv.title}
+                              </p>
+                              {isActive && <CosmicBadge variant="cyan">Active</CosmicBadge>}
+                            </div>
+                            <p className="text-xs text-[#A5B4CC] mt-0.5 tabular-nums">
                               Updated {new Date(conv.updatedAt).toLocaleDateString()}
                               <span aria-hidden="true"> · </span>
-                              {new Date(conv.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {new Date(conv.updatedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
                             </p>
                           </>
                         )}
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button
+                        <CosmicButton
                           type="button"
+                          variant="primary"
+                          size="xs"
                           onClick={() => onSelectConversation(conv.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors"
                         >
                           <MessageCircleHeart className="w-3.5 h-3.5" />
                           <span>Open</span>
-                        </button>
+                        </CosmicButton>
 
                         <button
                           type="button"
@@ -495,7 +528,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           }}
                           title="Rename conversation"
                           aria-label="Rename conversation"
-                          className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-ink cursor-pointer transition-colors"
+                          className="p-2 rounded-xl bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.26)] text-[#A5B4CC] hover:text-[#F8FAFC] cursor-pointer transition-colors"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -505,7 +538,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           onClick={() => onExportConversation(conv, 'markdown')}
                           title="Export as Markdown"
                           aria-label="Export conversation as Markdown"
-                          className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-ink cursor-pointer transition-colors"
+                          className="p-2 rounded-xl bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.26)] text-[#A5B4CC] hover:text-cyan-300 cursor-pointer transition-colors"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
@@ -515,7 +548,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           onClick={() => onDeleteConversation(conv.id)}
                           title="Delete conversation"
                           aria-label="Delete conversation"
-                          className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition-colors"
+                          className="p-2 rounded-xl bg-[#17142D] hover:bg-rose-950/60 border border-[rgba(139,92,246,0.26)] hover:border-rose-400/50 text-[#A5B4CC] hover:text-rose-300 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -525,60 +558,61 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 })}
               </div>
             )}
-          </section>
+          </CosmicCard>
         )}
 
         {/* SECTION 2: AI MEMORY & PERSONAL INSTRUCTIONS */}
         {section === 'memory' && (
           <section className="space-y-5">
             {memoryError && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-200 font-semibold">
+              <div className="p-3.5 rounded-2xl bg-rose-950/75 border border-rose-500/45 text-xs text-rose-200 font-semibold">
                 {memoryError}
               </div>
             )}
 
-            <div className="p-4 rounded-2xl bg-mint/20 border border-mint/60 flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5" />
-              <div className="text-xs text-ink leading-relaxed">
-                <span className="font-extrabold">Transparent Memory: </span>
+            <CosmicCard className="p-4 border-cyan-400/35 bg-[#0D1A2D]/75 flex items-start gap-3">
+              <ShieldCheck className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
+              <div className="text-xs text-[#F8FAFC] leading-relaxed">
+                <span className="font-extrabold text-[#22D3EE]">Transparent Memory: </span>
                 Chat History stores your past threads, while Personal Memory only keeps preferences you explicitly add here. You can edit, turn off, or clear memories anytime.
               </div>
-            </div>
+            </CosmicCard>
 
-            <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
+            <CosmicCard glow="violet" className="p-5 sm:p-6 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-ink">Personal Instructions</h2>
-                  <p className="text-xs text-ink-muted">
+                  <h2 className="text-sm font-extrabold text-[#F8FAFC]">Personal Instructions</h2>
+                  <p className="text-xs text-[#A5B4CC]">
                     Tell ELYA how you prefer her to write and explain across chats.
                   </p>
                 </div>
-                <button
+                <CosmicButton
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={handleSaveInstructions}
                   disabled={savingInstructions}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                 >
                   {instructionsSaved ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
                   <span>{instructionsSaved ? 'Saved' : 'Save'}</span>
-                </button>
+                </CosmicButton>
               </div>
-              <textarea
+              <CosmicTextarea
                 value={customInstructions}
                 onChange={e => setCustomInstructions(e.target.value)}
                 placeholder="e.g., Keep answers friendly and concise, explain technical concepts step-by-step..."
                 rows={3}
-                className="w-full bg-elevated border border-edge focus:border-cta rounded-2xl p-3 text-xs sm:text-sm text-ink placeholder-ink-muted focus:outline-none resize-none leading-relaxed"
+                className="text-xs sm:text-sm resize-none leading-relaxed"
               />
-            </div>
+            </CosmicCard>
 
-            <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+            <CosmicCard glow="cyan" className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-ink">
+                  <h2 className="text-sm font-extrabold text-[#F8FAFC]">
                     Saved Memories ({memories.length})
                   </h2>
-                  <p className="text-xs text-ink-muted">
+                  <p className="text-xs text-[#A5B4CC]">
                     Preferences and facts ELYA keeps in mind for you.
                   </p>
                 </div>
@@ -586,66 +620,70 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 {memories.length > 0 && (
                   confirmClearMemories ? (
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <CosmicButton
                         type="button"
+                        variant="danger"
+                        size="sm"
                         onClick={async () => {
                           await onClearAllMemories();
                           setConfirmClearMemories(false);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
                       >
                         Confirm Clear Memory
-                      </button>
-                      <button
+                      </CosmicButton>
+                      <CosmicButton
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setConfirmClearMemories(false)}
-                        className="px-3 py-1.5 rounded-xl bg-elevated border border-edge text-xs font-semibold text-ink cursor-pointer"
                       >
                         Cancel
-                      </button>
+                      </CosmicButton>
                     </div>
                   ) : (
-                    <button
+                    <CosmicButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setConfirmClearMemories(true)}
-                      className="px-3 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors"
                     >
                       Clear Memory
-                    </button>
+                    </CosmicButton>
                   )
                 )}
               </div>
 
               <form onSubmit={handleAddMemory} className="flex flex-col sm:flex-row gap-2">
-                <input
+                <CosmicInput
                   type="text"
                   value={newFact}
                   onChange={e => setNewFact(e.target.value)}
                   placeholder="Add something for ELYA to remember..."
-                  className="flex-1 bg-elevated border border-edge rounded-xl px-3.5 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
+                  wrapperClassName="flex-1"
+                  className="text-xs py-2"
                 />
-                <select
+                <CosmicSelect
                   value={category}
                   onChange={e => setCategory(e.target.value as any)}
-                  className="bg-elevated border border-edge rounded-xl px-3 py-2 text-xs font-semibold text-ink focus:outline-none focus:border-cta"
                 >
                   <option value="preference">Preference</option>
                   <option value="personal">Personal</option>
                   <option value="work">Work</option>
                   <option value="technical">Interests</option>
-                </select>
-                <button
+                </CosmicSelect>
+                <CosmicButton
                   type="submit"
+                  variant="primary"
+                  size="sm"
                   disabled={!newFact.trim() || addingMemory}
-                  className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Remember</span>
-                </button>
+                </CosmicButton>
               </form>
 
               {memories.length === 0 ? (
-                <div className="p-6 text-center rounded-2xl bg-elevated/60 border border-edge text-xs text-ink-muted">
+                <div className="p-6 text-center rounded-2xl bg-[#0B1026]/80 border border-[rgba(139,92,246,0.2)] text-xs text-[#A5B4CC]">
                   No memories saved yet.
                 </div>
               ) : (
@@ -655,53 +693,58 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     return (
                       <div
                         key={mem.id}
-                        className="p-3.5 rounded-2xl bg-elevated/60 border border-edge flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="p-3.5 rounded-2xl bg-[#0B1026]/80 border border-[rgba(139,92,246,0.22)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         {isEditing ? (
                           <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <input
+                            <CosmicInput
                               type="text"
                               value={editMemFact}
                               onChange={e => setEditMemFact(e.target.value)}
                               autoFocus
-                              className="flex-1 bg-surface border border-cta rounded-xl px-3 py-1.5 text-xs text-ink focus:outline-none"
+                              wrapperClassName="flex-1"
+                              className="py-1.5 text-xs"
                             />
-                            <select
+                            <CosmicSelect
                               value={editMemCategory}
                               onChange={e => setEditMemCategory(e.target.value as any)}
-                              className="bg-surface border border-edge rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink"
                             >
                               <option value="preference">Preference</option>
                               <option value="personal">Personal</option>
                               <option value="work">Work</option>
                               <option value="technical">Interests</option>
-                            </select>
+                            </CosmicSelect>
                             <div className="flex items-center gap-1.5">
-                              <button
+                              <CosmicButton
                                 type="button"
+                                variant="primary"
+                                size="xs"
                                 onClick={() => handleSaveMemoryEdit(mem.id)}
-                                className="px-2.5 py-1.5 rounded-lg bg-cta text-white text-xs font-bold cursor-pointer"
                               >
                                 Save
-                              </button>
-                              <button
+                              </CosmicButton>
+                              <CosmicButton
                                 type="button"
+                                variant="secondary"
+                                size="xs"
                                 onClick={() => setEditingMemId(null)}
-                                className="px-2.5 py-1.5 rounded-lg bg-surface border border-edge text-xs font-semibold text-ink-muted cursor-pointer"
                               >
                                 Cancel
-                              </button>
+                              </CosmicButton>
                             </div>
                           </div>
                         ) : (
                           <>
-                            <div className="min-w-0">
-                              <p className="text-xs sm:text-sm font-medium text-ink">{mem.fact}</p>
-                              <p className="text-[11px] text-ink-muted mt-0.5 capitalize">
-                                {mem.category}
-                                <span aria-hidden="true"> · </span>
-                                {new Date(mem.createdAt).toLocaleDateString()}
-                              </p>
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-xs sm:text-sm font-medium text-[#F8FAFC]">{mem.fact}</p>
+                              <div className="flex items-center gap-2">
+                                <CosmicBadge variant="violet" className="capitalize">
+                                  {mem.category}
+                                </CosmicBadge>
+                                <span className="text-[11px] text-[#718096] tabular-nums">
+                                  {new Date(mem.createdAt).toLocaleDateString()}
+                                </span>
+                              </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -713,7 +756,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                                 }}
                                 title="Edit memory"
                                 aria-label="Edit memory"
-                                className="p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-surface cursor-pointer transition-colors"
+                                className="p-2 rounded-xl text-[#A5B4CC] hover:text-[#F8FAFC] hover:bg-[#1E1A3E] cursor-pointer transition-colors"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -722,7 +765,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                                 onClick={() => onMemoryDeleted(mem.id)}
                                 title="Delete memory"
                                 aria-label="Delete memory"
-                                className="p-1.5 rounded-xl text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface cursor-pointer transition-colors"
+                                className="p-2 rounded-xl text-[#A5B4CC] hover:text-rose-300 hover:bg-rose-950/40 cursor-pointer transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -734,19 +777,19 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   })}
                 </div>
               )}
-            </div>
+            </CosmicCard>
           </section>
         )}
 
         {/* SECTION 3: DOCUMENTS */}
         {section === 'documents' && (
-          <section className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+          <CosmicCard glow="violet" className="p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-extrabold text-ink">
+                <h2 className="text-sm font-extrabold text-[#F8FAFC]">
                   Uploaded Documents ({documents.length})
                 </h2>
-                <p className="text-xs text-ink-muted">
+                <p className="text-xs text-[#A5B4CC]">
                   PDF, TXT, Markdown, CSV, JSON, or code files up to 5 MB.
                 </p>
               </div>
@@ -761,26 +804,27 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   }}
                   className="hidden"
                 />
-                <button
+                <CosmicButton
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={() => docInputRef.current?.click()}
                   disabled={isUploadingDoc}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>{isUploadingDoc ? 'Uploading...' : 'Upload Document'}</span>
-                </button>
+                </CosmicButton>
               </div>
             </div>
 
             {docError && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-200 font-semibold">
+              <div className="p-3.5 rounded-2xl bg-rose-950/75 border border-rose-500/45 text-xs text-rose-200 font-semibold">
                 {docError}
               </div>
             )}
 
             {documents.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl bg-elevated/60 border border-edge text-xs text-ink-muted">
+              <div className="p-8 text-center rounded-2xl bg-[#0B1026]/80 border border-[rgba(139,92,246,0.2)] text-xs text-[#A5B4CC]">
                 No documents uploaded yet.
               </div>
             ) : (
@@ -788,11 +832,11 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 {documents.map(doc => (
                   <div
                     key={doc.id}
-                    className="p-4 rounded-2xl bg-elevated/60 border border-edge flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-2xl bg-[#0B1026]/80 border border-[rgba(139,92,246,0.22)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-ink truncate">{doc.name}</p>
-                      <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                      <p className="text-sm font-bold text-[#F8FAFC] truncate">{doc.name}</p>
+                      <p className="text-xs text-[#A5B4CC] mt-0.5 tabular-nums">
                         {Math.max(1, Math.ceil(doc.fileSize / 1024))} KB
                         <span aria-hidden="true"> · </span>
                         {doc.textContent.length.toLocaleString()} chars
@@ -801,21 +845,23 @@ export const ManageView: React.FC<ManageViewProps> = ({
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
+                      <CosmicButton
                         type="button"
+                        variant="secondary"
+                        size="xs"
                         onClick={() => setSelectedDoc(doc)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-hover border border-edge text-ink text-xs font-bold cursor-pointer transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5 text-cta" />
+                        <Eye className="w-3.5 h-3.5 text-[#22D3EE]" />
                         <span>Details</span>
-                      </button>
-                      <button
+                      </CosmicButton>
+                      <CosmicButton
                         type="button"
+                        variant="primary"
+                        size="xs"
                         onClick={() => onUseDocumentInChat(doc)}
-                        className="px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Chat with file
-                      </button>
+                      </CosmicButton>
                       <button
                         type="button"
                         onClick={() => {
@@ -823,7 +869,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           onDocumentDeleted(doc.id);
                         }}
                         aria-label="Delete document"
-                        className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition-colors"
+                        className="p-2 rounded-xl bg-[#17142D] hover:bg-rose-950/60 border border-[rgba(139,92,246,0.26)] hover:border-rose-400/50 text-[#A5B4CC] hover:text-rose-300 cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -835,11 +881,11 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
             {/* Document Detail Preview Drawer */}
             {selectedDoc && (
-              <div className="p-5 rounded-2xl bg-elevated border border-[#B8A1E3]/60 space-y-3 animate-fadeIn">
+              <div className="p-5 rounded-2xl bg-[#0B1026]/95 border border-[#22D3EE]/45 space-y-3 animate-fadeIn">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-black text-ink truncate">{selectedDoc.name}</h3>
-                    <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                    <h3 className="text-sm font-black text-[#F8FAFC] truncate">{selectedDoc.name}</h3>
+                    <p className="text-xs text-[#A5B4CC] mt-0.5 tabular-nums">
                       {Math.max(1, Math.ceil(selectedDoc.fileSize / 1024))} KB
                       <span aria-hidden="true"> · </span>
                       {selectedDoc.mimeType || 'text/plain'}
@@ -851,188 +897,275 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     type="button"
                     onClick={() => setSelectedDoc(null)}
                     aria-label="Close details"
-                    className="p-1.5 rounded-xl bg-surface border border-edge text-ink-muted hover:text-ink cursor-pointer"
+                    className="p-1.5 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.3)] text-[#A5B4CC] hover:text-[#F8FAFC] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="max-h-56 overflow-y-auto p-3.5 rounded-xl bg-surface border border-edge text-xs text-ink font-mono whitespace-pre-wrap leading-relaxed">
+                <div className="max-h-56 overflow-y-auto p-3.5 rounded-xl bg-[#070818] border border-[rgba(139,92,246,0.25)] text-xs text-[#F8FAFC] font-mono whitespace-pre-wrap leading-relaxed">
                   {selectedDoc.textContent.slice(0, 6000)}
                   {selectedDoc.textContent.length > 6000 ? '\n\n... (preview truncated)' : ''}
                 </div>
               </div>
             )}
-          </section>
+          </CosmicCard>
         )}
 
         {/* SECTION 4: PROFILE, SETTINGS & CLOUD AI CONNECTION */}
         {section === 'settings' && (
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* User Profile */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* User Profile & Personalization */}
+            <CosmicCard glow="violet" className="p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#B8A1E3]/25 text-cta">
+                  <div className="p-2 rounded-xl bg-[#8B5CF6]/25 border border-[#8B5CF6]/40 text-cyan-300">
                     <UserIcon className="w-4 h-4" />
                   </div>
-                  <h2 className="text-sm font-extrabold text-ink">User Profile</h2>
+                  <h2 className="text-sm font-extrabold text-[#F8FAFC]">
+                    Personalization · Change Companion
+                  </h2>
                 </div>
 
                 {user ? (
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
+                  <CosmicButton type="button" variant="secondary" size="xs" onClick={onLogout}>
+                    <LogOut className="w-3.5 h-3.5 text-rose-300" />
                     <span>Sign Out</span>
-                  </button>
+                  </CosmicButton>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors"
-                  >
+                  <CosmicButton type="button" variant="primary" size="xs" onClick={onOpenAuth}>
                     <LogIn className="w-3.5 h-3.5" />
                     <span>Sign In</span>
-                  </button>
+                  </CosmicButton>
                 )}
               </div>
 
               {user ? (
                 <form onSubmit={handleSaveProfile} className="space-y-4">
-                  {/* Avatar Picker */}
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={profileAvatar || '/assets/mascot/happy.png'}
-                        alt="Profile avatar"
-                        className="w-12 h-12 rounded-2xl object-cover border border-edge bg-elevated"
-                      />
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold text-ink">Profile Image</p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <input
-                            ref={avatarInputRef}
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp,image/gif"
-                            onChange={e => {
-                              if (e.target.files?.[0]) handleAvatarFileUpload(e.target.files[0]);
-                            }}
-                            className="hidden"
+                  {/* Personalization: 24 Companions & Avatar Picker */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-2xl border border-[#22D3EE]/45 bg-[#0B1026] flex items-center justify-center shrink-0 p-1 shadow-[0_0_16px_rgba(34,211,238,0.2)]">
+                          <img
+                            src={profileAvatar || '/assets/mascot/waving.png'}
+                            alt="Profile companion avatar"
+                            className="w-full h-full object-contain"
                           />
-                          <button
-                            type="button"
-                            onClick={() => avatarInputRef.current?.click()}
-                            className="px-2.5 py-1 rounded-lg bg-elevated hover:bg-hover border border-edge text-[11px] font-bold text-ink cursor-pointer"
-                          >
-                            Upload Photo
-                          </button>
                         </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#F8FAFC] truncate">
+                            Active Companion:{' '}
+                            {COMPANION_CHARACTERS.find(c => c.id === profileCompanionId)?.name ||
+                              resolvedCompanion.name}
+                          </p>
+                          <p className="text-[11px] text-[#A5B4CC] truncate">
+                            {COMPANION_CHARACTERS.find(c => c.id === profileCompanionId)
+                              ?.welcomeMessage || resolvedCompanion.welcomeMessage}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          onChange={e => {
+                            if (e.target.files?.[0]) handleAvatarFileUpload(e.target.files[0]);
+                          }}
+                          className="hidden"
+                        />
+                        <CosmicButton
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => avatarInputRef.current?.click()}
+                        >
+                          Upload Photo
+                        </CosmicButton>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {PRESET_AVATARS.map(preset => (
-                        <button
-                          key={preset.src}
-                          type="button"
-                          onClick={() => setProfileAvatar(preset.src)}
-                          title={preset.label}
-                          className={`p-1 rounded-xl border transition-all cursor-pointer ${
-                            profileAvatar === preset.src
-                              ? 'border-cta bg-elevated shadow-xs'
-                              : 'border-edge bg-surface hover:bg-hover'
-                          }`}
-                        >
-                          <img
-                            src={preset.src}
-                            alt={preset.label}
-                            className="w-8 h-8 rounded-lg object-contain"
-                          />
-                        </button>
-                      ))}
+                    {/* Category Filter Tabs */}
+                    <CosmicTabs
+                      tabs={(['All', ...COMPANION_CATEGORIES] as const).map(cat => ({
+                        id: cat,
+                        label: cat,
+                      }))}
+                      activeTab={companionFilter}
+                      onChange={setCompanionFilter}
+                      variant="segmented"
+                      ariaLabel="Filter companion characters"
+                      className="w-full"
+                    />
+
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-52 overflow-y-auto pr-0.5 pt-0.5">
+                      {(companionFilter === 'All'
+                        ? COMPANION_CHARACTERS
+                        : COMPANION_CHARACTERS.filter(c => c.category === companionFilter)
+                      ).map(preset => {
+                        const active =
+                          profileCompanionId === preset.id && profileAvatar === preset.image;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setProfileCompanionId(preset.id);
+                              setProfileAvatar(preset.image);
+                            }}
+                            title={`${preset.name} — ${preset.description}`}
+                            className={`relative p-1.5 rounded-xl border flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
+                              active
+                                ? 'border-[#22D3EE] bg-[#1E1A46] ring-1 ring-[#8B5CF6]/70 shadow-[0_0_14px_rgba(34,211,238,0.28)]'
+                                : 'border-[rgba(139,92,246,0.22)] bg-[#0B1026]/75 hover:bg-[#17142D]'
+                            }`}
+                          >
+                            {active && (
+                              <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-gradient-to-br from-[#22D3EE] to-[#8B5CF6] text-[#070716] flex items-center justify-center">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                            <img
+                              src={preset.image}
+                              alt={preset.name}
+                              loading="lazy"
+                              className="w-8 h-8 rounded-lg object-contain"
+                            />
+                            <span className="text-[10px] font-bold text-[#F8FAFC] truncate w-full text-center">
+                              {preset.name}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {profileError && (
-                      <p className="text-xs text-rose-600 dark:text-rose-300 font-semibold">
-                        {profileError}
-                      </p>
+                      <p className="text-xs text-rose-300 font-semibold">{profileError}</p>
                     )}
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-ink">Display Name</label>
-                    <input
+                  <div className="space-y-1.5">
+                    <label htmlFor="manage-display-name" className="text-xs font-bold text-[#F8FAFC]">
+                      Display Name
+                    </label>
+                    <CosmicInput
+                      id="manage-display-name"
                       type="text"
                       value={profileName}
                       onChange={e => setProfileName(e.target.value)}
-                      className="w-full bg-elevated border border-edge rounded-xl px-3.5 py-2 text-xs text-ink focus:outline-none focus:border-cta"
+                      className="text-xs py-2"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-ink">Email</label>
-                    <input
+                  <div className="space-y-1.5">
+                    <label htmlFor="manage-email" className="text-xs font-bold text-[#F8FAFC]">
+                      Email
+                    </label>
+                    <CosmicInput
+                      id="manage-email"
                       type="text"
                       value={user.email}
                       readOnly
-                      className="w-full bg-elevated/60 border border-edge rounded-xl px-3.5 py-2 text-xs text-ink-muted"
+                      className="text-xs py-2 text-[#A5B4CC]"
                     />
                   </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <button
-                      type="button"
-                      onClick={onOpenAuth}
-                      className="text-xs font-semibold text-cta hover:underline cursor-pointer"
-                    >
-                      Switch account
-                    </button>
-                    <button
+
+                  {user.accessId && (
+                    <div className="p-3.5 rounded-2xl bg-[#0B1026]/85 border border-[rgba(139,92,246,0.28)] flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#A5B4CC] flex items-center gap-1">
+                          <KeyRound className="w-3 h-3 text-[#22D3EE]" />
+                          <span>8-Character Access ID</span>
+                        </p>
+                        <p className="font-mono text-sm font-black tracking-[0.22em] text-[#22D3EE] mt-0.5 tabular-nums">
+                          {user.accessId}
+                        </p>
+                      </div>
+                      <CosmicButton
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(user.accessId || '').catch(() => {});
+                          setCopiedAccessId(true);
+                          setTimeout(() => setCopiedAccessId(false), 1800);
+                        }}
+                      >
+                        {copiedAccessId ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-[#22D3EE]" />
+                        )}
+                        <span>{copiedAccessId ? 'Copied' : 'Copy'}</span>
+                      </CosmicButton>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={onOpenAuth}
+                        className="text-xs font-semibold text-[#22D3EE] hover:underline cursor-pointer"
+                      >
+                        Switch account
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onOpenRegister}
+                        className="text-xs font-semibold text-[#A5B4CC] hover:text-[#F8FAFC] hover:underline cursor-pointer"
+                      >
+                        New account
+                      </button>
+                    </div>
+                    <CosmicButton
                       type="submit"
+                      variant="primary"
+                      size="sm"
                       disabled={savingProfile || !profileName.trim()}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       {profileSaved ? <Check className="w-3.5 h-3.5" /> : null}
                       <span>{profileSaved ? 'Saved' : 'Save Profile'}</span>
-                    </button>
+                    </CosmicButton>
                   </div>
                 </form>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-xs text-ink-muted leading-relaxed">
-                    You&apos;re using the shared guest workspace. Sign in or create an account to keep your own private history, avatar, and memories.
+                  <p className="text-xs text-[#A5B4CC] leading-relaxed">
+                    You&apos;re using the shared guest workspace. Sign in with your 8-character Access ID or create a new account to keep your own private history, avatar, and memories.
                   </p>
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer"
-                  >
-                    Sign In or Create Account
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CosmicButton type="button" variant="secondary" size="sm" onClick={onOpenAuth}>
+                      Sign In
+                    </CosmicButton>
+                    <CosmicButton type="button" variant="primary" size="sm" onClick={onOpenRegister}>
+                      Create Account
+                    </CosmicButton>
+                  </div>
                 </div>
               )}
-            </div>
+            </CosmicCard>
 
-            {/* Right Column: Appearance, Preferences & Cloud AI */}
+            {/* Right Column: Cosmic Ambiance, Preferences & Cloud AI */}
             <div className="space-y-5">
-              {/* Theme Mode */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
-                <h2 className="text-sm font-extrabold text-ink">Theme</h2>
+              {/* Cosmic Galaxy Ambiance */}
+              <CosmicCard className="p-5 sm:p-6 space-y-3">
+                <h2 className="text-sm font-extrabold text-[#F8FAFC]">Cosmic Ambiance</h2>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => onToggleTheme('light')}
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                       theme === 'light'
-                        ? 'bg-elevated border-[#B8A1E3] shadow-xs'
-                        : 'bg-elevated/40 hover:bg-hover border-edge'
+                        ? 'bg-[#1D1845]/95 border-[#22D3EE]/60 shadow-[0_0_18px_rgba(34,211,238,0.18)]'
+                        : 'bg-[#0B1026]/75 hover:bg-[#17142D] border-[rgba(139,92,246,0.22)]'
                     }`}
                   >
-                    <Sun className="w-4 h-4 text-cta shrink-0" />
+                    <Sun className="w-4 h-4 text-[#22D3EE] shrink-0" />
                     <div>
-                      <p className="text-xs font-extrabold text-ink">Lavender Dream 💜</p>
-                      <p className="text-[11px] text-ink-muted">Soft pastel light mode</p>
+                      <p className="text-xs font-extrabold text-[#F8FAFC]">Cosmic Nebula</p>
+                      <p className="text-[11px] text-[#A5B4CC]">Luminous violet glow</p>
                     </div>
                   </button>
 
@@ -1041,71 +1174,80 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     onClick={() => onToggleTheme('dark')}
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                       theme === 'dark'
-                        ? 'bg-elevated border-[#B8A1E3] shadow-xs'
-                        : 'bg-elevated/40 hover:bg-hover border-edge'
+                        ? 'bg-[#1D1845]/95 border-[#8B5CF6]/70 shadow-[0_0_18px_rgba(139,92,246,0.22)]'
+                        : 'bg-[#0B1026]/75 hover:bg-[#17142D] border-[rgba(139,92,246,0.22)]'
                     }`}
                   >
-                    <Moon className="w-4 h-4 text-[#F6C6D8] shrink-0" />
+                    <Moon className="w-4 h-4 text-[#D946EF] shrink-0" />
                     <div>
-                      <p className="text-xs font-extrabold text-ink">Midnight Galaxy 🌙</p>
-                      <p className="text-[11px] text-ink-muted">Deep purple dark mode</p>
+                      <p className="text-xs font-extrabold text-[#F8FAFC]">Deep Space</p>
+                      <p className="text-[11px] text-[#A5B4CC]">Midnight contrast</p>
                     </div>
                   </button>
                 </div>
-              </div>
+              </CosmicCard>
 
               {/* Assistant, Voice & Privacy Preferences */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+              <CosmicCard className="p-5 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-ink">Preferences &amp; Privacy</h2>
-                  <button
+                  <h2 className="text-sm font-extrabold text-[#F8FAFC]">Preferences &amp; Privacy</h2>
+                  <CosmicButton
                     type="button"
+                    variant="primary"
+                    size="xs"
                     onClick={handleSavePreferences}
                     disabled={savingPrefs}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {prefsSaved ? <Check className="w-3.5 h-3.5" /> : null}
                     <span>{prefsSaved ? 'Saved' : 'Save Preferences'}</span>
-                  </button>
+                  </CosmicButton>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-ink">Preferred Language</label>
-                    <select
+                    <label htmlFor="pref-language" className="text-xs font-bold text-[#F8FAFC]">
+                      Preferred Language
+                    </label>
+                    <CosmicSelect
+                      id="pref-language"
                       value={language}
                       onChange={e => setLanguage(e.target.value)}
-                      className="w-full bg-elevated border border-edge rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-cta"
+                      className="w-full"
                     >
                       {LANGUAGE_OPTIONS.map(lang => (
                         <option key={lang} value={lang}>
                           {lang}
                         </option>
                       ))}
-                    </select>
+                    </CosmicSelect>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-ink">Response Style</label>
-                    <select
+                    <label htmlFor="pref-style" className="text-xs font-bold text-[#F8FAFC]">
+                      Response Style
+                    </label>
+                    <CosmicSelect
+                      id="pref-style"
                       value={responseStyle}
                       onChange={e => setResponseStyle(e.target.value as ResponseStyle)}
-                      className="w-full bg-elevated border border-edge rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-cta"
+                      className="w-full"
                     >
                       <option value="balanced">Balanced</option>
                       <option value="concise">Concise</option>
                       <option value="detailed">Detailed</option>
-                    </select>
+                    </CosmicSelect>
                   </div>
                 </div>
 
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-ink flex items-center gap-1.5">
-                      <Volume2 className="w-3.5 h-3.5 text-cta" />
+                    <span className="font-bold text-[#F8FAFC] flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-[#22D3EE]" />
                       <span>Voice Speed</span>
                     </span>
-                    <span className="font-mono text-ink-muted tabular-nums">{voiceSpeed.toFixed(2)}x</span>
+                    <span className="font-mono text-[#A5B4CC] tabular-nums">
+                      {voiceSpeed.toFixed(2)}x
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -1114,42 +1256,36 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     step="0.05"
                     value={voiceSpeed}
                     onChange={e => setVoiceSpeed(parseFloat(e.target.value))}
-                    className="w-full accent-cta cursor-pointer"
+                    aria-label="Voice Speed"
+                    className="w-full accent-[#22D3EE] cursor-pointer"
                   />
                 </div>
 
-                <div className="space-y-2.5 pt-1 text-xs">
-                  <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-elevated/60 border border-edge cursor-pointer">
-                    <span className="font-semibold text-ink">Auto-speak ELYA replies aloud</span>
-                    <input
-                      type="checkbox"
-                      checked={autoSpeak}
-                      onChange={e => setAutoSpeak(e.target.checked)}
-                      className="accent-cta w-4 h-4"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-elevated/60 border border-edge cursor-pointer">
-                    <span className="font-semibold text-ink">Use Personal Memory in chats</span>
-                    <input
-                      type="checkbox"
-                      checked={useMemory}
-                      onChange={e => setUseMemory(e.target.checked)}
-                      className="accent-cta w-4 h-4"
-                    />
-                  </label>
+                <div className="space-y-2.5 pt-1">
+                  <CosmicToggle
+                    checked={autoSpeak}
+                    onChange={setAutoSpeak}
+                    label="Auto-speak ELYA replies aloud"
+                  />
+                  <CosmicToggle
+                    checked={useMemory}
+                    onChange={setUseMemory}
+                    label="Use Personal Memory in chats"
+                  />
                 </div>
-              </div>
+              </CosmicCard>
 
               {/* Cloud AI Status */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
+              <CosmicCard glow="cyan" className="p-5 sm:p-6 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-ink flex items-center gap-2">
-                    <Cloud className="w-4 h-4 text-cta" />
+                  <h2 className="text-sm font-extrabold text-[#F8FAFC] flex items-center gap-2">
+                    <Cloud className="w-4 h-4 text-[#22D3EE]" />
                     <span>Cloud AI Connection</span>
                   </h2>
-                  <button
+                  <CosmicButton
                     type="button"
+                    variant="secondary"
+                    size="xs"
                     onClick={async () => {
                       setCheckingStatus(true);
                       try {
@@ -1159,33 +1295,34 @@ export const ManageView: React.FC<ManageViewProps> = ({
                       }
                     }}
                     disabled={checkingStatus}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-bold text-ink cursor-pointer disabled:opacity-50 transition-colors"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 text-cta ${checkingStatus ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 text-[#22D3EE] ${checkingStatus ? 'animate-spin' : ''}`}
+                    />
                     <span>{checkingStatus ? 'Checking...' : 'Check'}</span>
-                  </button>
+                  </CosmicButton>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-elevated border border-edge flex items-center gap-3">
+                <div className="p-3.5 rounded-2xl bg-[#0B1026]/85 border border-[rgba(139,92,246,0.24)] flex items-center gap-3">
                   <ElyaMascot
                     expression={aiStatus.online ? 'happy' : 'crying'}
                     size={44}
                     animated={false}
                   />
-                  <div className="min-w-0">
-                    <p
-                      className={`text-sm font-extrabold ${
-                        aiStatus.online ? 'text-cta' : 'text-rose-600 dark:text-rose-300'
-                      }`}
-                    >
-                      {aiStatus.online
-                        ? 'ELYA is online 💜'
-                        : 'ELYA is temporarily unavailable. Please try again.'}
-                    </p>
-                    {aiStatus.message && (
-                      <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                        {aiStatus.message}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`text-sm font-extrabold ${
+                          aiStatus.online ? 'text-[#22D3EE]' : 'text-rose-300'
+                        }`}
+                      >
+                        {aiStatus.online
+                          ? 'ELYA is online 💜'
+                          : 'Connection unavailable. Please try again.'}
                       </p>
+                    </div>
+                    {aiStatus.message && (
+                      <p className="text-xs text-[#A5B4CC] leading-relaxed">{aiStatus.message}</p>
                     )}
                   </div>
                 </div>
@@ -1193,24 +1330,36 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAdminGuide(prev => !prev)}
-                  className="flex items-center justify-between w-full px-3 py-2 rounded-xl bg-elevated/60 hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer transition-colors"
+                  className="flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl bg-[#0B1026]/80 hover:bg-[#17142D] border border-[rgba(139,92,246,0.24)] text-xs font-semibold text-[#A5B4CC] hover:text-[#F8FAFC] cursor-pointer transition-colors"
                 >
                   <span>Administrator API Setup Notes</span>
-                  {showAdminGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  {showAdminGuide ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
                 </button>
 
                 {showAdminGuide && (
-                  <div className="p-3.5 rounded-2xl bg-elevated/80 border border-edge text-xs text-ink-muted space-y-1.5 leading-relaxed">
-                    <p className="font-bold text-ink">Server-Side Google Gemini Setup</p>
+                  <div className="p-3.5 rounded-2xl bg-[#090C20]/90 border border-[rgba(139,92,246,0.26)] text-xs text-[#A5B4CC] space-y-1.5 leading-relaxed">
+                    <p className="font-bold text-[#F8FAFC]">Server-Side Google Gemini Setup</p>
                     <p>
-                      Set <code className="px-1 py-0.5 rounded bg-surface border border-edge font-mono text-cta">GEMINI_API_KEY</code> in your server environment or <code className="px-1 py-0.5 rounded bg-surface border border-edge font-mono text-cta">.env</code> file and restart the server.
+                      Set{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#17142D] border border-[rgba(139,92,246,0.3)] font-mono text-[#22D3EE]">
+                        GEMINI_API_KEY
+                      </code>{' '}
+                      in your server environment or{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#17142D] border border-[rgba(139,92,246,0.3)] font-mono text-[#22D3EE]">
+                        .env
+                      </code>{' '}
+                      file and restart the server.
                     </p>
                     <p>
                       API keys stay strictly on the Express backend and are never exposed to the browser.
                     </p>
                   </div>
                 )}
-              </div>
+              </CosmicCard>
             </div>
           </section>
         )}

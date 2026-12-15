@@ -75,9 +75,16 @@ export function classifyGeminiError(err: unknown): FriendlyAiError {
     };
   }
 
+  if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('aborted')) {
+    return {
+      code: 'UNAVAILABLE',
+      message: 'ELYA is taking a little break. Please try again soon. 💜',
+    };
+  }
+
   return {
     code: 'UNAVAILABLE',
-    message: 'ELYA is temporarily unavailable. Please try again in a moment.',
+    message: 'ELYA is taking a little break. Please try again soon. 💜',
   };
 }
 
@@ -183,6 +190,8 @@ function createGeminiClient(): GoogleGenAI {
   });
 }
 
+const GEMINI_TIMEOUT_MS = 45000;
+
 export async function streamGeminiChat(
   options: ChatRequestOptions,
   res: Response,
@@ -195,25 +204,33 @@ export async function streamGeminiChat(
     parts: [{ text: m.content }],
   }));
 
-  const responseStream = await ai.models.generateContentStream({
-    model: GEMINI_MODEL,
-    contents,
-    config: {
-      systemInstruction,
-    },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
-  for await (const chunk of responseStream) {
-    if (res.writableEnded) break;
-    const text = chunk.text;
-    if (text) {
-      safeWriteSSE(res, { text, done: false });
+  try {
+    const responseStream = await ai.models.generateContentStream({
+      model: GEMINI_MODEL,
+      contents,
+      config: {
+        systemInstruction,
+        abortSignal: controller.signal,
+      },
+    });
+
+    for await (const chunk of responseStream) {
+      if (res.writableEnded || controller.signal.aborted) break;
+      const text = chunk.text;
+      if (text) {
+        safeWriteSSE(res, { text, done: false });
+      }
     }
-  }
 
-  safeWriteSSE(res, { done: true });
-  if (!res.writableEnded) {
-    res.end();
+    safeWriteSSE(res, { done: true });
+    if (!res.writableEnded) {
+      res.end();
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -226,7 +243,7 @@ export async function verifyGeminiConnection(): Promise<{
   if (!apiKey) {
     return {
       online: false,
-      statusText: 'ELYA is temporarily unavailable. Please try again.',
+      statusText: 'Connection unavailable. Please try again.',
       message: 'API key is not configured on the server.',
     };
   }
@@ -236,6 +253,9 @@ export async function verifyGeminiConnection(): Promise<{
     await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: 'Reply with OK.',
+      config: {
+        abortSignal: AbortSignal.timeout(12000),
+      },
     });
     return {
       online: true,
@@ -245,7 +265,7 @@ export async function verifyGeminiConnection(): Promise<{
     const classified = classifyGeminiError(err);
     return {
       online: false,
-      statusText: 'ELYA is temporarily unavailable. Please try again.',
+      statusText: 'Connection unavailable. Please try again.',
       message: classified.message,
     };
   }

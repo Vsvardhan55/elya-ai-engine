@@ -48,19 +48,27 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
 export const api = {
   // Auth
-  async login(email: string, password: string): Promise<{ token: string; user: User }> {
+  async login(identifier: string, password: string): Promise<{ token: string; user: User }> {
     const res = await request<{ token: string; user: User }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ identifier, email: identifier, password }),
     });
     setAuthToken(res.token);
     return res;
   },
 
-  async register(name: string, email: string, password: string): Promise<{ token: string; user: User }> {
+  async register(
+    name: string,
+    email: string,
+    password: string,
+    accessId?: string,
+    avatar?: string,
+    companionId?: string,
+    companionName?: string
+  ): Promise<{ token: string; user: User }> {
     const res = await request<{ token: string; user: User }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, accessId, avatar, companionId, companionName }),
     });
     setAuthToken(res.token);
     return res;
@@ -181,7 +189,7 @@ export const api = {
 
       if (!response.ok || !response.body) {
         const errBody = await response.json().catch(() => null);
-        throw new Error(errBody?.error || 'ELYA is temporarily unavailable. Please try again.');
+        throw new Error(errBody?.error || 'ELYA is taking a little break. Please try again soon. 💜');
       }
 
       const reader = response.body.getReader();
@@ -241,7 +249,7 @@ export const api = {
         onError(
           err instanceof Error
             ? err
-            : new Error('ELYA is temporarily unavailable. Please try again.')
+            : new Error('ELYA is taking a little break. Please try again soon. 💜')
         );
       }
     }

@@ -1,36 +1,65 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================================================
+   ELYA AI – GLOBAL COSMIC GALAXY DESIGN SYSTEM
+   Centralized tokens shared across every page, dashboard, modal, and widget
+   ============================================================================ */
 :root {
-  --elya-canvas: #fdf9ff;
-  --elya-surface: #ffffff;
-  --elya-elevated: #f7f1fc;
-  --elya-hover: #efe4fa;
-  --elya-edge: #e8dcf7;
-  --elya-ink: #40334f;
-  --elya-ink-muted: #705e86;
-  --elya-primary: #b8a1e3;
-  --elya-secondary: #f6c6d8;
-  --elya-accent: #b9ddf5;
-  --elya-mint: #b8e6d0;
-  --elya-cta: #7e61bf;
-  --elya-cta-hover: #6c4fb0;
+  /* Core Cosmic Backgrounds */
+  --cosmic-bg-primary: #070716;
+  --cosmic-bg-secondary: #0B1026;
+  --cosmic-surface-card: rgba(23, 20, 45, 0.78);
+  --cosmic-surface-solid: #17142D;
+  --cosmic-surface-elevated: rgba(30, 26, 62, 0.85);
+  --cosmic-surface-hover: rgba(45, 39, 92, 0.78);
+
+  /* Cosmic Accent Colors */
+  --cosmic-violet: #8B5CF6;
+  --cosmic-blue: #3B82F6;
+  --cosmic-cyan: #22D3EE;
+  --cosmic-magenta: #D946EF;
+
+  /* Cosmic Typography Colors */
+  --cosmic-text-primary: #F8FAFC;
+  --cosmic-text-secondary: #A5B4CC;
+  --cosmic-text-muted: #718096;
+
+  /* Borders & Glows */
+  --cosmic-border: rgba(139, 92, 246, 0.24);
+  --cosmic-border-strong: rgba(34, 211, 238, 0.42);
+  --cosmic-glow-violet: 0 0 28px rgba(139, 92, 246, 0.22);
+  --cosmic-glow-cyan: 0 0 26px rgba(34, 211, 238, 0.24);
+
+  /* Backward-compatible semantic mappings for any legacy Tailwind utility */
+  --elya-canvas: #070716;
+  --elya-surface: #17142D;
+  --elya-elevated: #111530;
+  --elya-hover: #1E1C42;
+  --elya-edge: rgba(139, 92, 246, 0.26);
+  --elya-ink: #F8FAFC;
+  --elya-ink-muted: #A5B4CC;
+  --elya-primary: #8B5CF6;
+  --elya-secondary: #D946EF;
+  --elya-accent: #22D3EE;
+  --elya-mint: #3B82F6;
+  --elya-cta: #8B5CF6;
+  --elya-cta-hover: #7C3AED;
 }
 
+/* Nebula Ambiance Variant (subtle brighter nebula contrast when toggled) */
 .dark {
-  --elya-canvas: #130e24;
-  --elya-surface: #1e1736;
-  --elya-elevated: #281f47;
-  --elya-hover: #34295b;
-  --elya-edge: #433673;
-  --elya-ink: #f4eeff;
-  --elya-ink-muted: #c3b4df;
-  --elya-primary: #b8a1e3;
-  --elya-secondary: #f6c6d8;
-  --elya-accent: #b9ddf5;
-  --elya-mint: #b8e6d0;
-  --elya-cta: #9b7ce0;
-  --elya-cta-hover: #ad91ea;
+  --cosmic-bg-primary: #050511;
+  --cosmic-bg-secondary: #090E22;
+  --cosmic-surface-card: rgba(20, 17, 42, 0.84);
+  --cosmic-surface-elevated: rgba(26, 22, 56, 0.9);
+  --elya-canvas: #050511;
+  --elya-surface: #14112A;
+  --elya-elevated: #0E122B;
+  --elya-hover: #1C193E;
+  --elya-edge: rgba(139, 92, 246, 0.28);
+  --elya-ink: #F8FAFC;
+  --elya-ink-muted: #A5B4CC;
 }
 
 @theme {
@@ -62,11 +91,16 @@
     font-family: var(--font-sans);
   }
 
+  html {
+    color-scheme: dark;
+    background-color: var(--cosmic-bg-primary);
+  }
+
   body {
-    background-color: var(--elya-canvas);
-    color: var(--elya-ink);
+    background-color: var(--cosmic-bg-primary);
+    color: var(--cosmic-text-primary);
     overflow-x: hidden;
-    transition: background-color 180ms ease, color 180ms ease;
+    letter-spacing: 0.005em;
   }
 
   code,
@@ -76,8 +110,8 @@
   }
 
   ::selection {
-    background-color: rgba(184, 161, 227, 0.35);
-    color: var(--elya-ink);
+    background-color: rgba(139, 92, 246, 0.4);
+    color: #f8fafc;
   }
 }
 
@@ -91,12 +125,50 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(184, 161, 227, 0.42);
+  background: rgba(139, 92, 246, 0.38);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(149, 117, 214, 0.65);
+  background: rgba(34, 211, 238, 0.58);
+}
+
+/* Reusable Cosmic Surfaces & Utilities */
+.cosmic-space-bg {
+  background-color: var(--cosmic-bg-primary);
+  background-image:
+    radial-gradient(ellipse 75% 52% at 50% -8%, rgba(139, 92, 246, 0.22), transparent 68%),
+    radial-gradient(ellipse 52% 45% at 88% 18%, rgba(34, 211, 238, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 48% at 10% 35%, rgba(59, 130, 246, 0.14), transparent 66%),
+    radial-gradient(ellipse 60% 42% at 75% 84%, rgba(217, 70, 239, 0.11), transparent 65%),
+    linear-gradient(180deg, var(--cosmic-bg-primary) 0%, var(--cosmic-bg-secondary) 100%);
+}
+
+/* Alias retained so any existing surface wrapper adopts Cosmic Galaxy automatically */
+.lavender-backdrop {
+  background-color: transparent;
+}
+
+.cosmic-glass {
+  background: var(--cosmic-surface-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--cosmic-border);
+  box-shadow: 0 20px 50px rgba(3, 4, 14, 0.65);
+}
+
+.cosmic-glass-elevated {
+  background: var(--cosmic-surface-elevated);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--cosmic-border);
+}
+
+.cosmic-text-gradient {
+  background-image: linear-gradient(90deg, #f8fafc 0%, #a5f3fc 48%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes fadeIn {
@@ -114,19 +186,114 @@
   animation: fadeIn 0.22s ease-out forwards;
 }
 
-/* Soft Lavender Dream & Midnight Galaxy Backdrops */
-.lavender-backdrop {
-  background:
-    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.28), transparent 72%),
-    radial-gradient(ellipse 40% 42% at 18% 16%, rgba(246, 198, 216, 0.25), transparent 68%),
-    radial-gradient(ellipse 40% 42% at 84% 16%, rgba(185, 221, 245, 0.25), transparent 68%),
-    radial-gradient(ellipse 35% 35% at 62% 85%, rgba(184, 230, 208, 0.16), transparent 65%);
+@keyframes cosmicNebulaDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(16px, -12px, 0) scale(1.05);
+    opacity: 0.85;
+  }
 }
 
-.dark .lavender-backdrop {
-  background:
-    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.24), transparent 72%),
-    radial-gradient(ellipse 40% 42% at 18% 16%, rgba(246, 198, 216, 0.13), transparent 68%),
-    radial-gradient(ellipse 40% 42% at 84% 16%, rgba(185, 221, 245, 0.13), transparent 68%),
-    radial-gradient(ellipse 35% 35% at 62% 85%, rgba(184, 230, 208, 0.08), transparent 65%);
+@keyframes cosmicTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes cosmicFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+@keyframes cosmicShoot {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-28deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  28% {
+    transform: translate3d(-420px, 220px, 0) rotate(-28deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-420px, 220px, 0) rotate(-28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cosmicSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cosmicRingPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+}
+
+.cosmic-nebula {
+  animation: cosmicNebulaDrift 20s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cosmic-star {
+  animation: cosmicTwinkle var(--twinkle-duration, 4s) ease-in-out var(--twinkle-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.cosmic-planet-float {
+  animation: cosmicFloatSlow var(--planet-duration, 10s) ease-in-out var(--planet-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.cosmic-shooting-star {
+  animation: cosmicShoot var(--shoot-duration, 11s) cubic-bezier(0.22, 1, 0.36, 1) var(--shoot-delay, 1s) infinite;
+  will-change: transform, opacity;
+}
+
+.cosmic-holo-spin {
+  animation: cosmicSpinSlow 18s linear infinite;
+  will-change: transform;
+}
+
+.cosmic-holo-pulse {
+  animation: cosmicRingPulse 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-nebula,
+  .cosmic-star,
+  .cosmic-planet-float,
+  .cosmic-shooting-star,
+  .cosmic-holo-spin,
+  .cosmic-holo-pulse,
+  .animate-fadeIn {
+    animation: none !important;
+    transform: none !important;
+  }
 }

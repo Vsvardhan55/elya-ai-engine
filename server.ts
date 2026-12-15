@@ -7,12 +7,20 @@ import { fileURLToPath } from 'url';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
-import { db, User, Conversation, Message, MemoryItem, DocumentItem } from './src/server/db.js';
+import {
+  db,
+  User,
+  Conversation,
+  Message,
+  MemoryItem,
+  DocumentItem,
+  isValidAccessId,
+  generateUniqueAccessId,
+} from './src/server/db.js';
 import {
   buildSystemPrompt,
   classifyGeminiError,
   ElyaMode,
-  GEMINI_MODEL,
   streamGeminiChat,
   verifyGeminiConnection,
 } from './src/server/ai.js';
@@ -107,7 +115,7 @@ function authMiddleware(req: AuthRequest, _res: Response, next: NextFunction) {
 
 // ==================== AUTH ROUTES ====================
 app.post('/api/auth/register', (req: Request, res: Response) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, accessId, avatar, companionId, companionName } = req.body;
   if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string' || !email.trim() || !password || !name.trim()) {
     return res.status(400).json({ error: 'Name, email, and password are required' });
   }
@@ -120,14 +128,45 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
     return res.status(409).json({ error: 'Email is already registered' });
   }
 
+  let resolvedAccessId = '';
+  if (typeof accessId === 'string' && accessId.trim()) {
+    resolvedAccessId = accessId.trim().toUpperCase();
+    if (!isValidAccessId(resolvedAccessId)) {
+      return res.status(400).json({
+        error: 'Access ID must contain 8 different characters (letters A-Z or numbers 0-9, no repeats).',
+      });
+    }
+    if (db.users.some(u => (u.accessId || '').toUpperCase() === resolvedAccessId)) {
+      return res.status(409).json({ error: 'This 8-character Access ID is already in use. Please generate another.' });
+    }
+  } else {
+    resolvedAccessId = generateUniqueAccessId(db.users);
+  }
+
+  const safeCompanionId =
+    typeof companionId === 'string' && /^[a-z0-9_-]{2,32}$/i.test(companionId.trim())
+      ? companionId.trim().toLowerCase()
+      : 'waving';
+  const safeCompanionName =
+    typeof companionName === 'string' && companionName.trim()
+      ? companionName.trim().slice(0, 40)
+      : safeCompanionId.charAt(0).toUpperCase() + safeCompanionId.slice(1);
+  const resolvedAvatar =
+    typeof avatar === 'string' && isSafeAvatarUrl(avatar)
+      ? avatar.trim()
+      : `/assets/mascot/${safeCompanionId}.png`;
+
   const passwordHash = bcrypt.hashSync(password, 10);
   const newUser: User = {
     id: `usr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     email: normalizedEmail,
+    accessId: resolvedAccessId,
     name: name.trim().slice(0, 80),
     passwordHash,
     createdAt: new Date().toISOString(),
-    avatar: '/assets/mascot/happy.png',
+    avatar: resolvedAvatar,
+    companionId: safeCompanionId,
+    companionName: safeCompanionName,
     customInstructions: '',
     settings: {
       language: 'English',
@@ -147,15 +186,23 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/login', (req: Request, res: Response) => {
-  const { email, password } = req.body;
-  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
+  const { identifier, email, password } = req.body;
+  const rawLogin = typeof identifier === 'string' && identifier.trim() ? identifier : email;
+  if (typeof rawLogin !== 'string' || typeof password !== 'string' || !rawLogin.trim() || !password) {
+    return res.status(400).json({ error: 'Email or 8-character Access ID and password are required' });
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const foundUser = db.users.find(u => u.email.toLowerCase() === normalizedEmail);
+  const trimmed = rawLogin.trim();
+  const normalizedEmail = trimmed.toLowerCase();
+  const normalizedAccessId = trimmed.toUpperCase();
+
+  const foundUser = db.users.find(
+    u =>
+      u.email.toLowerCase() === normalizedEmail ||
+      (u.accessId && u.accessId.toUpperCase() === normalizedAccessId)
+  );
   if (!foundUser || !bcrypt.compareSync(password, foundUser.passwordHash)) {
-    return res.status(401).json({ error: 'Invalid email or password' });
+    return res.status(401).json({ error: 'Invalid credentials' });
   }
 
   const token = jwt.sign({ id: foundUser.id, email: foundUser.email }, JWT_SECRET, { expiresIn: '30d' });
@@ -174,12 +221,18 @@ app.get('/api/auth/me', authMiddleware, (req: AuthRequest, res: Response) => {
 app.put('/api/auth/profile', authMiddleware, (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { name, avatar, customInstructions, settings } = req.body;
+  const { name, avatar, companionId, companionName, customInstructions, settings } = req.body;
   const user = db.users.find(u => u.id === req.user!.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   if (typeof name === 'string' && name.trim()) user.name = name.trim().slice(0, 80);
   if (typeof avatar === 'string' && isSafeAvatarUrl(avatar)) user.avatar = avatar.trim();
+  if (typeof companionId === 'string' && /^[a-z0-9_-]{2,32}$/i.test(companionId.trim())) {
+    user.companionId = companionId.trim().toLowerCase();
+  }
+  if (typeof companionName === 'string' && companionName.trim()) {
+    user.companionName = companionName.trim().slice(0, 40);
+  }
   if (typeof customInstructions === 'string') user.customInstructions = customInstructions.slice(0, 4000);
 
   if (settings && typeof settings === 'object') {
@@ -219,7 +272,7 @@ app.get('/api/ai/status', async (req: Request, res: Response) => {
   const configured = Boolean(process.env.GEMINI_API_KEY?.trim());
   res.json({
     online: configured,
-    statusText: configured ? 'ELYA is online 💜' : 'ELYA is temporarily unavailable. Please try again.',
+    statusText: configured ? 'ELYA is online 💜' : 'Connection unavailable. Please try again.',
     ...(configured ? {} : { message: 'Cloud AI API key is not configured on the server.' }),
   });
 });
@@ -245,7 +298,6 @@ app.post('/api/conversations', authMiddleware, (req: AuthRequest, res: Response)
     title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'New Conversation',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    model: GEMINI_MODEL,
     mode: typeof mode === 'string' ? mode : 'chat',
     systemPrompt: typeof systemPrompt === 'string' ? systemPrompt : '',
   };

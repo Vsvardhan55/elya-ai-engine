@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, VolumeX, X, Send, ShieldAlert } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Mic, MicOff, VolumeX, Send, ShieldAlert } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ElyaMascot, ElyaExpression } from './ElyaMascot';
+import {
+  CosmicButton,
+  CosmicInput,
+  CosmicModal,
+  CosmicSelect,
+} from './cosmic';
 
 interface VoiceAssistantModalProps {
   isOpen: boolean;
@@ -10,12 +16,15 @@ interface VoiceAssistantModalProps {
   defaultSpeechRate?: number;
 }
 
+const SOUND_WAVE_BARS = [0.45, 0.85, 0.65, 1.0, 0.72, 0.9, 0.5];
+
 export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   isOpen,
   onClose,
   onSendVoiceQuery,
   defaultSpeechRate = 1.0,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [assistantReply, setAssistantReply] = useState('');
@@ -115,7 +124,6 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         stream.getTracks().forEach(t => t.stop());
         return;
       }
-      // Stop probe stream immediately so browser SpeechRecognition can capture mic cleanly
       stream.getTracks().forEach(t => t.stop());
       mediaStreamRef.current = null;
 
@@ -170,7 +178,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       setAssistantReply(reply);
       speakReply(reply);
     } catch {
-      const fallback = 'ELYA is temporarily unavailable. Please try again.';
+      const fallback = 'ELYA is taking a little break. Please try again soon. 💜';
       setAssistantReply(fallback);
       speakReply(fallback);
     } finally {
@@ -213,8 +221,6 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  if (!isOpen) return null;
-
   const voiceExpression: ElyaExpression = isProcessing
     ? 'thinking'
     : micPermissionMsg
@@ -225,223 +231,245 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           ? 'excited'
           : 'waving';
 
+  const waveActive = isListening || isSpeaking || isProcessing;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#40334F]/40 dark:bg-black/75 backdrop-blur-md animate-fadeIn select-none">
-      <div className="relative w-full max-w-xl bg-surface border border-edge rounded-3xl shadow-2xl overflow-hidden flex flex-col items-center">
-        {/* Header */}
-        <div className="w-full flex items-center justify-between px-6 py-4 border-b border-edge">
-          <div className="flex items-center gap-2.5">
+    <CosmicModal
+      isOpen={isOpen}
+      onClose={() => {
+        stopVoice();
+        onClose();
+      }}
+      title="Talk with ELYA"
+      subtitle="Cosmic voice companion with live audio visualizer"
+      icon={
+        <ElyaMascot
+          expression={voiceExpression}
+          size={32}
+          variant="badge"
+          animated={false}
+          priority
+        />
+      }
+    >
+      {/* Cosmic Audio Visualizer Stage */}
+      <div className="w-full py-7 px-6 flex flex-col items-center justify-center cosmic-space-bg relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.16),transparent_65%)]"
+        />
+
+        <div className="relative w-48 h-48 flex items-center justify-center">
+          {/* Cosmic Listening Rings */}
+          {isListening && !prefersReducedMotion && (
+            <>
+              <motion.span
+                aria-hidden="true"
+                className="absolute inset-2 rounded-full border-2 border-[#22D3EE]"
+                animate={{ scale: [0.95, 1.26], opacity: [0.85, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
+              />
+              <motion.span
+                aria-hidden="true"
+                className="absolute inset-5 rounded-full border-2 border-[#D946EF]"
+                animate={{ scale: [0.95, 1.2], opacity: [0.85, 0] }}
+                transition={{ duration: 1.4, delay: 0.45, repeat: Infinity, ease: 'easeOut' }}
+              />
+            </>
+          )}
+
+          {/* Speaking Animation Halo */}
+          {isSpeaking && !prefersReducedMotion && (
+            <motion.span
+              aria-hidden="true"
+              className="absolute inset-3 rounded-full bg-gradient-to-tr from-[#22D3EE]/45 via-[#8B5CF6]/40 to-[#D946EF]/45 blur-md"
+              animate={{ scale: [0.92, 1.12, 0.96, 1.08, 0.92], opacity: [0.6, 0.95, 0.7, 0.9, 0.6] }}
+              transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          )}
+
+          {/* Processing Orbital Halo */}
+          {isProcessing && (
+            <span
+              aria-hidden="true"
+              className="cosmic-holo-spin absolute inset-5 rounded-full border-2 border-dashed border-[#22D3EE]"
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => (isListening ? stopVoice() : startMicrophone())}
+            title={isListening ? 'Stop listening' : 'Tap to speak'}
+            className="relative z-10 rounded-full p-3 bg-[#17142D]/90 border border-[rgba(139,92,246,0.45)] shadow-[0_0_32px_rgba(34,211,238,0.28)] hover:scale-105 transition-transform cursor-pointer"
+          >
             <ElyaMascot
               expression={voiceExpression}
-              size={30}
-              variant="badge"
-              animated={false}
+              size={112}
+              animated
               priority
             />
-            <span className="font-extrabold text-sm text-ink">
-              Talk with ELYA
-            </span>
+          </button>
+        </div>
+
+        {/* Cosmic Animated Sound-Wave Visualizer */}
+        <div
+          aria-hidden="true"
+          className="mt-3 flex items-center justify-center gap-1.5 h-8"
+        >
+          {SOUND_WAVE_BARS.map((heightFactor, idx) => (
+            <motion.span
+              key={idx}
+              className="w-1.5 rounded-full bg-gradient-to-t from-[#8B5CF6] via-[#3B82F6] to-[#22D3EE]"
+              animate={
+                waveActive && !prefersReducedMotion
+                  ? {
+                      height: [8, Math.round(30 * heightFactor), 10, Math.round(24 * heightFactor), 8],
+                      opacity: [0.65, 1, 0.75, 0.95, 0.65],
+                    }
+                  : { height: 8, opacity: 0.4 }
+              }
+              transition={
+                waveActive && !prefersReducedMotion
+                  ? {
+                      duration: 0.9 + idx * 0.08,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                      delay: idx * 0.07,
+                    }
+                  : { duration: 0.2 }
+              }
+            />
+          ))}
+        </div>
+
+        <div className="mt-2 text-center space-y-1 max-w-md relative z-10">
+          <p className="text-sm font-extrabold text-[#F8FAFC]">
+            {isProcessing
+              ? 'ELYA is thinking...'
+              : isSpeaking
+                ? 'ELYA is speaking...'
+                : isListening
+                  ? 'Listening... speak naturally'
+                  : 'Tap the orb or Start Mic to talk'}
+          </p>
+
+          {micPermissionMsg && (
+            <p className="text-xs text-[#A5B4CC] flex items-center justify-center gap-1.5 pt-1">
+              <ShieldAlert className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
+              <span>{micPermissionMsg}</span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Transcript & Text Fallback */}
+      <div className="w-full px-6 py-4 bg-[#0B1026]/90 border-t border-[rgba(139,92,246,0.24)] space-y-3">
+        {(transcript || assistantReply) ? (
+          <div className="max-h-36 overflow-y-auto space-y-2 text-xs">
+            {transcript && (
+              <div className="p-2.5 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC]">
+                <span className="font-extrabold text-[#22D3EE] mr-1.5">You:</span>
+                <span>{transcript}</span>
+              </div>
+            )}
+            {assistantReply && (
+              <div className="p-2.5 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC]">
+                <span className="font-extrabold text-[#D946EF] mr-1.5">ELYA:</span>
+                <span>{assistantReply}</span>
+              </div>
+            )}
           </div>
+        ) : (
+          <p className="text-center text-xs text-[#A5B4CC]">
+            Speak into your microphone or type a message below as a text fallback.
+          </p>
+        )}
+
+        <form
+          onSubmit={e => {
+            e.preventDefault();
+            if (!manualQuery.trim() || isProcessing) return;
+            const q = manualQuery.trim();
+            setTranscript(q);
+            setManualQuery('');
+            handleVoiceQuery(q);
+          }}
+          className="flex items-center gap-2"
+        >
+          <CosmicInput
+            type="text"
+            value={manualQuery}
+            onChange={e => setManualQuery(e.target.value)}
+            placeholder="Type a message to ELYA..."
+            wrapperClassName="flex-1"
+            className="py-2 text-xs rounded-xl"
+          />
+          <CosmicButton
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={!manualQuery.trim() || isProcessing}
+            aria-label="Send voice prompt"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Send</span>
+          </CosmicButton>
+        </form>
+      </div>
+
+      {/* Bottom Cosmic Audio Controls */}
+      <div className="w-full px-6 py-4 border-t border-[rgba(139,92,246,0.24)] bg-[#110F27] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <CosmicButton
+            type="button"
+            variant={isListening ? 'danger' : 'primary'}
+            size="sm"
+            onClick={() => (isListening ? stopVoice() : startMicrophone())}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            <span>{isListening ? 'Stop Listening' : 'Start Mic'}</span>
+          </CosmicButton>
 
           <button
             type="button"
             onClick={() => {
-              stopVoice();
-              onClose();
+              if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+              setIsSpeaking(false);
             }}
-            aria-label="Close voice assistant"
-            className="p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] text-[#A5B4CC] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+            title="Stop voice playback"
+            aria-label="Stop voice playback"
           >
-            <X className="w-5 h-5" />
+            <VolumeX className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Listening & Speaking Animation Stage */}
-        <div className="w-full py-8 px-6 flex flex-col items-center justify-center lavender-backdrop">
-          <div className="relative w-48 h-48 flex items-center justify-center">
-            {/* Listening Animation Rings */}
-            {isListening && (
-              <>
-                <motion.span
-                  aria-hidden="true"
-                  className="absolute inset-3 rounded-full border-2 border-[#B8A1E3]"
-                  animate={{ scale: [0.95, 1.25], opacity: [0.75, 0] }}
-                  transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
-                />
-                <motion.span
-                  aria-hidden="true"
-                  className="absolute inset-6 rounded-full border-2 border-[#F6C6D8]"
-                  animate={{ scale: [0.95, 1.2], opacity: [0.8, 0] }}
-                  transition={{ duration: 1.4, delay: 0.45, repeat: Infinity, ease: 'easeOut' }}
-                />
-              </>
-            )}
-
-            {/* Speaking Animation Halo */}
-            {isSpeaking && (
-              <motion.span
-                aria-hidden="true"
-                className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#B8A1E3]/40 via-[#F6C6D8]/35 to-[#B9DDF5]/45 blur-md"
-                animate={{ scale: [0.92, 1.12, 0.96, 1.08, 0.92], opacity: [0.6, 0.95, 0.7, 0.9, 0.6] }}
-                transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-              />
-            )}
-
-            {/* Thinking Gentle Halo */}
-            {isProcessing && (
-              <motion.span
-                aria-hidden="true"
-                className="absolute inset-6 rounded-full border-2 border-dashed border-[#B9DDF5]"
-                animate={{ rotate: 360 }}
-                transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
-              />
-            )}
-
-            <button
-              type="button"
-              onClick={() => (isListening ? stopVoice() : startMicrophone())}
-              title={isListening ? 'Stop listening' : 'Tap to speak'}
-              className="relative z-10 rounded-full p-3 bg-surface/85 border border-edge shadow-lg hover:scale-105 transition-transform cursor-pointer"
+        <div className="flex items-center gap-4 text-xs text-[#A5B4CC]">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold">Voice speed:</span>
+            <CosmicSelect
+              value={speechRate}
+              onChange={e => setSpeechRate(parseFloat(e.target.value))}
+              className="px-2 py-1"
             >
-              <ElyaMascot
-                expression={voiceExpression}
-                size={112}
-                animated
-                priority
-              />
-            </button>
+              <option value="0.9">0.9x</option>
+              <option value="1.0">1.0x</option>
+              <option value="1.1">1.1x</option>
+              <option value="1.25">1.25x</option>
+            </CosmicSelect>
           </div>
 
-          <div className="mt-3 text-center space-y-1 max-w-md">
-            <p className="text-sm font-bold text-ink">
-              {isProcessing
-                ? 'ELYA is thinking...'
-                : isSpeaking
-                  ? 'ELYA is speaking...'
-                  : isListening
-                    ? 'Listening... speak naturally'
-                    : 'Tap the avatar or Start Mic to talk'}
-            </p>
-
-            {micPermissionMsg && (
-              <p className="text-xs text-ink-muted flex items-center justify-center gap-1.5 pt-1">
-                <ShieldAlert className="w-3.5 h-3.5 text-cta shrink-0" />
-                <span>{micPermissionMsg}</span>
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Transcript & Text Fallback */}
-        <div className="w-full px-6 py-4 bg-elevated/80 border-t border-edge space-y-3">
-          {(transcript || assistantReply) ? (
-            <div className="max-h-36 overflow-y-auto space-y-2 text-xs">
-              {transcript && (
-                <div className="p-2.5 rounded-xl bg-surface border border-edge text-ink">
-                  <span className="font-extrabold text-cta mr-1.5">You:</span>
-                  <span>{transcript}</span>
-                </div>
-              )}
-              {assistantReply && (
-                <div className="p-2.5 rounded-xl bg-surface border border-edge text-ink">
-                  <span className="font-extrabold text-cta mr-1.5">ELYA:</span>
-                  <span>{assistantReply}</span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="text-center text-xs text-ink-muted">
-              Speak into your microphone or type a message below as a text fallback.
-            </p>
-          )}
-
-          <form
-            onSubmit={e => {
-              e.preventDefault();
-              if (!manualQuery.trim() || isProcessing) return;
-              const q = manualQuery.trim();
-              setTranscript(q);
-              setManualQuery('');
-              handleVoiceQuery(q);
-            }}
-            className="flex items-center gap-2"
-          >
+          <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
-              type="text"
-              value={manualQuery}
-              onChange={e => setManualQuery(e.target.value)}
-              placeholder="Type a message to ELYA..."
-              className="flex-1 bg-surface border border-edge rounded-xl px-3.5 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-cta"
+              type="checkbox"
+              checked={autoListen}
+              onChange={e => setAutoListen(e.target.checked)}
+              className="rounded border-[rgba(139,92,246,0.4)] accent-[#22D3EE]"
             />
-            <button
-              type="submit"
-              disabled={!manualQuery.trim() || isProcessing}
-              aria-label="Send voice prompt"
-              className="px-3.5 py-2 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1.5 transition-colors"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Send</span>
-            </button>
-          </form>
-        </div>
-
-        {/* Bottom Controls */}
-        <div className="w-full px-6 py-4 border-t border-edge bg-surface flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => (isListening ? stopVoice() : startMicrophone())}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs ${
-                isListening
-                  ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                  : 'bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] hover:brightness-95 text-[#40334F]'
-              }`}
-            >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              <span>{isListening ? 'Stop Listening' : 'Start Mic'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                setIsSpeaking(false);
-              }}
-              className="p-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-ink-muted hover:text-ink transition-colors cursor-pointer"
-              title="Stop voice playback"
-              aria-label="Stop voice playback"
-            >
-              <VolumeX className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-4 text-xs text-ink-muted">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold">Voice speed:</span>
-              <select
-                value={speechRate}
-                onChange={e => setSpeechRate(parseFloat(e.target.value))}
-                className="bg-elevated border border-edge rounded-lg px-2 py-1 text-ink text-xs focus:outline-none focus:border-cta"
-              >
-                <option value="0.9">0.9x</option>
-                <option value="1.0">1.0x</option>
-                <option value="1.1">1.1x</option>
-                <option value="1.25">1.25x</option>
-              </select>
-            </div>
-
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoListen}
-                onChange={e => setAutoListen(e.target.checked)}
-                className="rounded border-edge accent-cta"
-              />
-              <span className="font-semibold text-ink">Keep listening</span>
-            </label>
-          </div>
+            <span className="font-semibold text-[#F8FAFC]">Keep listening</span>
+          </label>
         </div>
       </div>
-    </div>
+    </CosmicModal>
   );
 };

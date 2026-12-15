@@ -32,8 +32,11 @@ export interface UserSettings {
 export interface User {
   id: string;
   email: string;
+  accessId?: string;
   name: string;
   avatar?: string;
+  companionId?: string;
+  companionName?: string;
   createdAt: string;
   customInstructions?: string;
   settings?: UserSettings;
@@ -58,7 +61,6 @@ export interface Conversation {
   title: string;
   createdAt: string;
   updatedAt: string;
-  model?: string;
   mode: string;
   systemPrompt?: string;
   attachedDocumentIds?: string[];
