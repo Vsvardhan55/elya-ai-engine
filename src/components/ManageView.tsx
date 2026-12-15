@@ -20,20 +20,48 @@ import {
   RefreshCw,
   Upload,
   MessageCircleHeart,
+  Eye,
+  ShieldCheck,
+  Cloud,
+  ChevronDown,
+  ChevronUp,
+  Volume2,
 } from 'lucide-react';
 import {
   AiStatus,
   Conversation,
   DocumentItem,
   MemoryItem,
+  ResponseStyle,
   ThemeMode,
   User,
 } from '../types';
 import { api } from '../services/api';
-import { extractDocumentText } from './DocumentModal';
+import { extractDocumentText, validateDocumentFile } from './DocumentModal';
 import { ElyaMascot } from './ElyaMascot';
 
 type ManageSection = 'history' | 'memory' | 'documents' | 'settings';
+
+const PRESET_AVATARS = [
+  { label: 'Waving ELYA', src: '/assets/mascot/waving.png' },
+  { label: 'Happy ELYA', src: '/assets/mascot/happy.png' },
+  { label: 'Excited ELYA', src: '/assets/mascot/excited.png' },
+  { label: 'Thinking ELYA', src: '/assets/mascot/thinking.png' },
+  { label: 'Laughing ELYA', src: '/assets/mascot/laughing.png' },
+  { label: 'Sleepy ELYA', src: '/assets/mascot/sleepy.png' },
+];
+
+const LANGUAGE_OPTIONS = [
+  'English',
+  'Spanish',
+  'French',
+  'German',
+  'Hindi',
+  'Japanese',
+  'Portuguese',
+  'Arabic',
+  'Korean',
+];
 
 interface ManageViewProps {
   user: User | null;
@@ -50,7 +78,9 @@ interface ManageViewProps {
   onClearAllConversations: () => void;
   onExportConversation: (conv: Conversation, format: 'markdown' | 'json') => void;
   onMemoryAdded: (mem: MemoryItem) => void;
+  onMemoryUpdated: (mem: MemoryItem) => void;
   onMemoryDeleted: (id: string) => void;
+  onClearAllMemories: () => Promise<void>;
   onDocumentUploaded: (doc: DocumentItem) => void;
   onDocumentDeleted: (id: string) => void;
   onUseDocumentInChat: (doc: DocumentItem) => void;
@@ -76,7 +106,9 @@ export const ManageView: React.FC<ManageViewProps> = ({
   onClearAllConversations,
   onExportConversation,
   onMemoryAdded,
+  onMemoryUpdated,
   onMemoryDeleted,
+  onClearAllMemories,
   onDocumentUploaded,
   onDocumentDeleted,
   onUseDocumentInChat,
@@ -95,6 +127,10 @@ export const ManageView: React.FC<ManageViewProps> = ({
   // Memory state
   const [newFact, setNewFact] = useState('');
   const [category, setCategory] = useState<'preference' | 'personal' | 'technical' | 'work'>('preference');
+  const [editingMemId, setEditingMemId] = useState<string | null>(null);
+  const [editMemFact, setEditMemFact] = useState('');
+  const [editMemCategory, setEditMemCategory] = useState<'preference' | 'personal' | 'technical' | 'work'>('preference');
+  const [confirmClearMemories, setConfirmClearMemories] = useState(false);
   const [customInstructions, setCustomInstructions] = useState(user?.customInstructions || '');
   const [savingInstructions, setSavingInstructions] = useState(false);
   const [instructionsSaved, setInstructionsSaved] = useState(false);
@@ -103,27 +139,49 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
   // Profile & Settings state
   const [profileName, setProfileName] = useState(user?.name || '');
+  const [profileAvatar, setProfileAvatar] = useState(user?.avatar || '/assets/mascot/happy.png');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // Preferences state
+  const [language, setLanguage] = useState(user?.settings?.language || 'English');
+  const [responseStyle, setResponseStyle] = useState<ResponseStyle>(
+    user?.settings?.responseStyle || 'balanced'
+  );
+  const [voiceSpeed, setVoiceSpeed] = useState(user?.settings?.voiceSpeed ?? 1.0);
+  const [autoSpeak, setAutoSpeak] = useState(user?.settings?.autoSpeak ?? false);
+  const [useMemory, setUseMemory] = useState(user?.settings?.useMemory ?? true);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefsSaved, setPrefsSaved] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [showAdminGuide, setShowAdminGuide] = useState(false);
+
+  // Documents state
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [docError, setDocError] = useState('');
+  const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setProfileName(user?.name || '');
+    setProfileAvatar(user?.avatar || '/assets/mascot/happy.png');
     setCustomInstructions(user?.customInstructions || '');
+    setLanguage(user?.settings?.language || 'English');
+    setResponseStyle(user?.settings?.responseStyle || 'balanced');
+    setVoiceSpeed(user?.settings?.voiceSpeed ?? 1.0);
+    setAutoSpeak(user?.settings?.autoSpeak ?? false);
+    setUseMemory(user?.settings?.useMemory ?? true);
   }, [user]);
-
-  // Docs upload state
-  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
-  const [docError, setDocError] = useState('');
-  const docInputRef = useRef<HTMLInputElement>(null);
 
   const filteredConversations = conversations.filter(c =>
     c.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
   const sectionTabs: Array<{ id: ManageSection; label: string; icon: React.ReactNode }> = [
-    { id: 'history', label: 'Chat History', icon: <History className="w-4 h-4" /> },
-    { id: 'memory', label: 'AI Memory', icon: <Brain className="w-4 h-4" /> },
+    { id: 'history', label: 'History', icon: <History className="w-4 h-4" /> },
+    { id: 'memory', label: 'Memory', icon: <Brain className="w-4 h-4" /> },
     { id: 'documents', label: 'Documents', icon: <FileText className="w-4 h-4" /> },
     { id: 'settings', label: 'Profile & Settings', icon: <Settings className="w-4 h-4" /> },
   ];
@@ -144,6 +202,21 @@ export const ManageView: React.FC<ManageViewProps> = ({
     }
   };
 
+  const handleSaveMemoryEdit = async (id: string) => {
+    if (!editMemFact.trim()) return;
+    setMemoryError('');
+    try {
+      const updated = await api.updateMemory(id, {
+        fact: editMemFact.trim(),
+        category: editMemCategory,
+      });
+      onMemoryUpdated(updated);
+      setEditingMemId(null);
+    } catch (err: any) {
+      setMemoryError(err?.message || 'Unable to update memory.');
+    }
+  };
+
   const handleSaveInstructions = async () => {
     setSavingInstructions(true);
     setMemoryError('');
@@ -152,28 +225,77 @@ export const ManageView: React.FC<ManageViewProps> = ({
       setInstructionsSaved(true);
       setTimeout(() => setInstructionsSaved(false), 2000);
     } catch (err: any) {
-      setMemoryError(err?.message || 'Unable to save custom instructions.');
+      setMemoryError(err?.message || 'Unable to save personal instructions.');
     } finally {
       setSavingInstructions(false);
     }
+  };
+
+  const handleAvatarFileUpload = (file: File) => {
+    setProfileError('');
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Please choose a PNG, JPG, GIF, or WebP image file.');
+      return;
+    }
+    if (file.size > 200 * 1024) {
+      setProfileError('Profile images must be smaller than 200 KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setProfileAvatar(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profileName.trim() || savingProfile) return;
     setSavingProfile(true);
+    setProfileError('');
     try {
-      await onUpdateProfile({ name: profileName.trim() });
+      await onUpdateProfile({
+        name: profileName.trim(),
+        avatar: profileAvatar,
+      });
       setProfileSaved(true);
       setTimeout(() => setProfileSaved(false), 2000);
+    } catch (err: any) {
+      setProfileError(err?.message || 'Could not update profile.');
     } finally {
       setSavingProfile(false);
     }
   };
 
+  const handleSavePreferences = async () => {
+    setSavingPrefs(true);
+    try {
+      await onUpdateProfile({
+        settings: {
+          language,
+          responseStyle,
+          voiceSpeed,
+          autoSpeak,
+          useMemory,
+        },
+      });
+      setPrefsSaved(true);
+      setTimeout(() => setPrefsSaved(false), 2000);
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
   const handleUploadDoc = async (file: File) => {
-    setIsUploadingDoc(true);
     setDocError('');
+    const validationErr = validateDocumentFile(file);
+    if (validationErr) {
+      setDocError(validationErr);
+      return;
+    }
+    setIsUploadingDoc(true);
     try {
       const textContent = await extractDocumentText(file);
       const uploaded = await api.uploadDocument({
@@ -187,6 +309,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
       setDocError(err?.message || 'File upload failed.');
     } finally {
       setIsUploadingDoc(false);
+      if (docInputRef.current) docInputRef.current.value = '';
     }
   };
 
@@ -200,7 +323,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
             <div>
               <h1 className="text-2xl font-black tracking-tight text-ink">Manage My Space</h1>
               <p className="text-xs sm:text-sm text-ink-muted">
-                Saved conversations, AI memory, documents, profile, and settings.
+                History, personal memory, documents, preferences, and Cloud AI connection.
               </p>
             </div>
           </div>
@@ -213,7 +336,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSection(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] text-[#40334F] shadow-xs'
                       : 'text-ink-muted hover:text-ink hover:bg-hover'
@@ -227,7 +350,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
           </div>
         </div>
 
-        {/* SECTION 1: CHAT HISTORY & SAVED CONVERSATIONS */}
+        {/* SECTION 1: CHAT HISTORY */}
         {section === 'history' && (
           <section className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -246,7 +369,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 <button
                   type="button"
                   onClick={onNewChat}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>New Conversation</span>
@@ -261,7 +384,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           onClearAllConversations();
                           setConfirmClearAll(false);
                         }}
-                        className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                        className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
                         Confirm Clear All
                       </button>
@@ -277,9 +400,9 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmClearAll(true)}
-                      className="px-3 py-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors"
+                      className="px-3 py-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors whitespace-nowrap"
                     >
-                      Clear All
+                      Clear History
                     </button>
                   )
                 )}
@@ -381,7 +504,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           type="button"
                           onClick={() => onExportConversation(conv, 'markdown')}
                           title="Export as Markdown"
-                          aria-label="Export conversation"
+                          aria-label="Export conversation as Markdown"
                           className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-ink cursor-pointer transition-colors"
                         >
                           <Download className="w-3.5 h-3.5" />
@@ -405,7 +528,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
           </section>
         )}
 
-        {/* SECTION 2: AI MEMORY MANAGEMENT */}
+        {/* SECTION 2: AI MEMORY & PERSONAL INSTRUCTIONS */}
         {section === 'memory' && (
           <section className="space-y-5">
             {memoryError && (
@@ -414,19 +537,27 @@ export const ManageView: React.FC<ManageViewProps> = ({
               </div>
             )}
 
+            <div className="p-4 rounded-2xl bg-mint/20 border border-mint/60 flex items-start gap-3">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5" />
+              <div className="text-xs text-ink leading-relaxed">
+                <span className="font-extrabold">Transparent Memory: </span>
+                Chat History stores your past threads, while Personal Memory only keeps preferences you explicitly add here. You can edit, turn off, or clear memories anytime.
+              </div>
+            </div>
+
             <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-ink">Custom Instructions</h2>
+                  <h2 className="text-sm font-extrabold text-ink">Personal Instructions</h2>
                   <p className="text-xs text-ink-muted">
-                    Tell ELYA how you prefer her to reply across chats.
+                    Tell ELYA how you prefer her to write and explain across chats.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleSaveInstructions}
                   disabled={savingInstructions}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                 >
                   {instructionsSaved ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
                   <span>{instructionsSaved ? 'Saved' : 'Save'}</span>
@@ -442,13 +573,47 @@ export const ManageView: React.FC<ManageViewProps> = ({
             </div>
 
             <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
-              <div>
-                <h2 className="text-sm font-extrabold text-ink">
-                  Saved Memories ({memories.length})
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  Facts and preferences ELYA keeps in mind for you.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Saved Memories ({memories.length})
+                  </h2>
+                  <p className="text-xs text-ink-muted">
+                    Preferences and facts ELYA keeps in mind for you.
+                  </p>
+                </div>
+
+                {memories.length > 0 && (
+                  confirmClearMemories ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await onClearAllMemories();
+                          setConfirmClearMemories(false);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Confirm Clear Memory
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearMemories(false)}
+                        className="px-3 py-1.5 rounded-xl bg-elevated border border-edge text-xs font-semibold text-ink cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearMemories(true)}
+                      className="px-3 py-1.5 rounded-xl bg-elevated hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer transition-colors"
+                    >
+                      Clear Memory
+                    </button>
+                  )
+                )}
               </div>
 
               <form onSubmit={handleAddMemory} className="flex flex-col sm:flex-row gap-2">
@@ -472,7 +637,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 <button
                   type="submit"
                   disabled={!newFact.trim() || addingMemory}
-                  className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer disabled:opacity-40"
+                  className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Remember</span>
@@ -485,29 +650,88 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {memories.map(mem => (
-                    <div
-                      key={mem.id}
-                      className="p-3.5 rounded-2xl bg-elevated/60 border border-edge flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-medium text-ink">{mem.fact}</p>
-                        <p className="text-[11px] text-ink-muted mt-0.5 capitalize">
-                          {mem.category}
-                          <span aria-hidden="true"> · </span>
-                          {new Date(mem.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onMemoryDeleted(mem.id)}
-                        aria-label="Delete memory"
-                        className="p-1.5 rounded-xl text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface cursor-pointer transition-colors shrink-0"
+                  {memories.map(mem => {
+                    const isEditing = editingMemId === mem.id;
+                    return (
+                      <div
+                        key={mem.id}
+                        className="p-3.5 rounded-2xl bg-elevated/60 border border-edge flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        {isEditing ? (
+                          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="text"
+                              value={editMemFact}
+                              onChange={e => setEditMemFact(e.target.value)}
+                              autoFocus
+                              className="flex-1 bg-surface border border-cta rounded-xl px-3 py-1.5 text-xs text-ink focus:outline-none"
+                            />
+                            <select
+                              value={editMemCategory}
+                              onChange={e => setEditMemCategory(e.target.value as any)}
+                              className="bg-surface border border-edge rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink"
+                            >
+                              <option value="preference">Preference</option>
+                              <option value="personal">Personal</option>
+                              <option value="work">Work</option>
+                              <option value="technical">Interests</option>
+                            </select>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSaveMemoryEdit(mem.id)}
+                                className="px-2.5 py-1.5 rounded-lg bg-cta text-white text-xs font-bold cursor-pointer"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingMemId(null)}
+                                className="px-2.5 py-1.5 rounded-lg bg-surface border border-edge text-xs font-semibold text-ink-muted cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-medium text-ink">{mem.fact}</p>
+                              <p className="text-[11px] text-ink-muted mt-0.5 capitalize">
+                                {mem.category}
+                                <span aria-hidden="true"> · </span>
+                                {new Date(mem.createdAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMemId(mem.id);
+                                  setEditMemFact(mem.fact);
+                                  setEditMemCategory(mem.category);
+                                }}
+                                title="Edit memory"
+                                aria-label="Edit memory"
+                                className="p-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-surface cursor-pointer transition-colors"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onMemoryDeleted(mem.id)}
+                                title="Delete memory"
+                                aria-label="Delete memory"
+                                className="p-1.5 rounded-xl text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -523,7 +747,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   Uploaded Documents ({documents.length})
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Upload text, Markdown, CSV, PDF, or code files for chat &amp; analysis.
+                  PDF, TXT, Markdown, CSV, JSON, or code files up to 5 MB.
                 </p>
               </div>
 
@@ -531,7 +755,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 <input
                   ref={docInputRef}
                   type="file"
-                  accept=".pdf,.txt,.md,.json,.csv,.py,.ts,.js,.html"
+                  accept=".pdf,.txt,.md,.markdown,.json,.csv,.py,.ts,.js,.html"
                   onChange={e => {
                     if (e.target.files?.[0]) handleUploadDoc(e.target.files[0]);
                   }}
@@ -541,7 +765,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   type="button"
                   onClick={() => docInputRef.current?.click()}
                   disabled={isUploadingDoc}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#B8A1E3] to-[#F6C6D8] text-[#40334F] text-xs font-extrabold cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>{isUploadingDoc ? 'Uploading...' : 'Upload Document'}</span>
@@ -550,7 +774,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
             </div>
 
             {docError && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-200">
+              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-200 font-semibold">
                 {docError}
               </div>
             )}
@@ -569,7 +793,9 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-ink truncate">{doc.name}</p>
                       <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
-                        {Math.ceil(doc.fileSize / 1024)} KB
+                        {Math.max(1, Math.ceil(doc.fileSize / 1024))} KB
+                        <span aria-hidden="true"> · </span>
+                        {doc.textContent.length.toLocaleString()} chars
                         <span aria-hidden="true"> · </span>
                         {new Date(doc.uploadedAt).toLocaleDateString()}
                       </p>
@@ -577,14 +803,25 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        onClick={() => setSelectedDoc(doc)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-hover border border-edge text-ink text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-cta" />
+                        <span>Details</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onUseDocumentInChat(doc)}
-                        className="px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors"
+                        className="px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Chat with file
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDocumentDeleted(doc.id)}
+                        onClick={() => {
+                          if (selectedDoc?.id === doc.id) setSelectedDoc(null);
+                          onDocumentDeleted(doc.id);
+                        }}
                         aria-label="Delete document"
                         className="p-2 rounded-xl bg-surface hover:bg-hover border border-edge text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition-colors"
                       >
@@ -595,10 +832,41 @@ export const ManageView: React.FC<ManageViewProps> = ({
                 ))}
               </div>
             )}
+
+            {/* Document Detail Preview Drawer */}
+            {selectedDoc && (
+              <div className="p-5 rounded-2xl bg-elevated border border-[#B8A1E3]/60 space-y-3 animate-fadeIn">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-ink truncate">{selectedDoc.name}</h3>
+                    <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                      {Math.max(1, Math.ceil(selectedDoc.fileSize / 1024))} KB
+                      <span aria-hidden="true"> · </span>
+                      {selectedDoc.mimeType || 'text/plain'}
+                      <span aria-hidden="true"> · </span>
+                      Uploaded {new Date(selectedDoc.uploadedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDoc(null)}
+                    aria-label="Close details"
+                    className="p-1.5 rounded-xl bg-surface border border-edge text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="max-h-56 overflow-y-auto p-3.5 rounded-xl bg-surface border border-edge text-xs text-ink font-mono whitespace-pre-wrap leading-relaxed">
+                  {selectedDoc.textContent.slice(0, 6000)}
+                  {selectedDoc.textContent.length > 6000 ? '\n\n... (preview truncated)' : ''}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
-        {/* SECTION 4: PROFILE, SETTINGS & CLOUD AI CONNECTION STATUS */}
+        {/* SECTION 4: PROFILE, SETTINGS & CLOUD AI CONNECTION */}
         {section === 'settings' && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* User Profile */}
@@ -633,7 +901,67 @@ export const ManageView: React.FC<ManageViewProps> = ({
               </div>
 
               {user ? (
-                <form onSubmit={handleSaveProfile} className="space-y-3">
+                <form onSubmit={handleSaveProfile} className="space-y-4">
+                  {/* Avatar Picker */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={profileAvatar || '/assets/mascot/happy.png'}
+                        alt="Profile avatar"
+                        className="w-12 h-12 rounded-2xl object-cover border border-edge bg-elevated"
+                      />
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-ink">Profile Image</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            ref={avatarInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            onChange={e => {
+                              if (e.target.files?.[0]) handleAvatarFileUpload(e.target.files[0]);
+                            }}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => avatarInputRef.current?.click()}
+                            className="px-2.5 py-1 rounded-lg bg-elevated hover:bg-hover border border-edge text-[11px] font-bold text-ink cursor-pointer"
+                          >
+                            Upload Photo
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {PRESET_AVATARS.map(preset => (
+                        <button
+                          key={preset.src}
+                          type="button"
+                          onClick={() => setProfileAvatar(preset.src)}
+                          title={preset.label}
+                          className={`p-1 rounded-xl border transition-all cursor-pointer ${
+                            profileAvatar === preset.src
+                              ? 'border-cta bg-elevated shadow-xs'
+                              : 'border-edge bg-surface hover:bg-hover'
+                          }`}
+                        >
+                          <img
+                            src={preset.src}
+                            alt={preset.label}
+                            className="w-8 h-8 rounded-lg object-contain"
+                          />
+                        </button>
+                      ))}
+                    </div>
+
+                    {profileError && (
+                      <p className="text-xs text-rose-600 dark:text-rose-300 font-semibold">
+                        {profileError}
+                      </p>
+                    )}
+                  </div>
+
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-ink">Display Name</label>
                     <input
@@ -673,7 +1001,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
               ) : (
                 <div className="space-y-3">
                   <p className="text-xs text-ink-muted leading-relaxed">
-                    You&apos;re using the shared guest workspace. Sign in or create an account to keep your own private history and memories.
+                    You&apos;re using the shared guest workspace. Sign in or create an account to keep your own private history, avatar, and memories.
                   </p>
                   <button
                     type="button"
@@ -686,11 +1014,11 @@ export const ManageView: React.FC<ManageViewProps> = ({
               )}
             </div>
 
-            {/* Application Settings & Cloud Status */}
+            {/* Right Column: Appearance, Preferences & Cloud AI */}
             <div className="space-y-5">
               {/* Theme Mode */}
               <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
-                <h2 className="text-sm font-extrabold text-ink">Appearance</h2>
+                <h2 className="text-sm font-extrabold text-ink">Theme</h2>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -703,8 +1031,8 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   >
                     <Sun className="w-4 h-4 text-cta shrink-0" />
                     <div>
-                      <p className="text-xs font-extrabold text-ink">Light Mode</p>
-                      <p className="text-[11px] text-ink-muted">Lavender Dream</p>
+                      <p className="text-xs font-extrabold text-ink">Lavender Dream 💜</p>
+                      <p className="text-[11px] text-ink-muted">Soft pastel light mode</p>
                     </div>
                   </button>
 
@@ -719,17 +1047,107 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   >
                     <Moon className="w-4 h-4 text-[#F6C6D8] shrink-0" />
                     <div>
-                      <p className="text-xs font-extrabold text-ink">Dark Mode</p>
-                      <p className="text-[11px] text-ink-muted">Night Lavender</p>
+                      <p className="text-xs font-extrabold text-ink">Midnight Galaxy 🌙</p>
+                      <p className="text-[11px] text-ink-muted">Deep purple dark mode</p>
                     </div>
                   </button>
+                </div>
+              </div>
+
+              {/* Assistant, Voice & Privacy Preferences */}
+              <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-ink">Preferences &amp; Privacy</h2>
+                  <button
+                    type="button"
+                    onClick={handleSavePreferences}
+                    disabled={savingPrefs}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cta hover:bg-cta-hover text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {prefsSaved ? <Check className="w-3.5 h-3.5" /> : null}
+                    <span>{prefsSaved ? 'Saved' : 'Save Preferences'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-ink">Preferred Language</label>
+                    <select
+                      value={language}
+                      onChange={e => setLanguage(e.target.value)}
+                      className="w-full bg-elevated border border-edge rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-cta"
+                    >
+                      {LANGUAGE_OPTIONS.map(lang => (
+                        <option key={lang} value={lang}>
+                          {lang}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-ink">Response Style</label>
+                    <select
+                      value={responseStyle}
+                      onChange={e => setResponseStyle(e.target.value as ResponseStyle)}
+                      className="w-full bg-elevated border border-edge rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-cta"
+                    >
+                      <option value="balanced">Balanced</option>
+                      <option value="concise">Concise</option>
+                      <option value="detailed">Detailed</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-ink flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-cta" />
+                      <span>Voice Speed</span>
+                    </span>
+                    <span className="font-mono text-ink-muted tabular-nums">{voiceSpeed.toFixed(2)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.85"
+                    max="1.25"
+                    step="0.05"
+                    value={voiceSpeed}
+                    onChange={e => setVoiceSpeed(parseFloat(e.target.value))}
+                    className="w-full accent-cta cursor-pointer"
+                  />
+                </div>
+
+                <div className="space-y-2.5 pt-1 text-xs">
+                  <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-elevated/60 border border-edge cursor-pointer">
+                    <span className="font-semibold text-ink">Auto-speak ELYA replies aloud</span>
+                    <input
+                      type="checkbox"
+                      checked={autoSpeak}
+                      onChange={e => setAutoSpeak(e.target.checked)}
+                      className="accent-cta w-4 h-4"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-elevated/60 border border-edge cursor-pointer">
+                    <span className="font-semibold text-ink">Use Personal Memory in chats</span>
+                    <input
+                      type="checkbox"
+                      checked={useMemory}
+                      onChange={e => setUseMemory(e.target.checked)}
+                      className="accent-cta w-4 h-4"
+                    />
+                  </label>
                 </div>
               </div>
 
               {/* Cloud AI Status */}
               <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-edge shadow-sm space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-ink">Cloud AI Connection</h2>
+                  <h2 className="text-sm font-extrabold text-ink flex items-center gap-2">
+                    <Cloud className="w-4 h-4 text-cta" />
+                    <span>Cloud AI Connection</span>
+                  </h2>
                   <button
                     type="button"
                     onClick={async () => {
@@ -771,6 +1189,27 @@ export const ManageView: React.FC<ManageViewProps> = ({
                     )}
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAdminGuide(prev => !prev)}
+                  className="flex items-center justify-between w-full px-3 py-2 rounded-xl bg-elevated/60 hover:bg-hover border border-edge text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer transition-colors"
+                >
+                  <span>Administrator API Setup Notes</span>
+                  {showAdminGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+
+                {showAdminGuide && (
+                  <div className="p-3.5 rounded-2xl bg-elevated/80 border border-edge text-xs text-ink-muted space-y-1.5 leading-relaxed">
+                    <p className="font-bold text-ink">Server-Side Google Gemini Setup</p>
+                    <p>
+                      Set <code className="px-1 py-0.5 rounded bg-surface border border-edge font-mono text-cta">GEMINI_API_KEY</code> in your server environment or <code className="px-1 py-0.5 rounded bg-surface border border-edge font-mono text-cta">.env</code> file and restart the server.
+                    </p>
+                    <p>
+                      API keys stay strictly on the Express backend and are never exposed to the browser.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </section>

@@ -1,8 +1,25 @@
 import React, { useState } from 'react';
-import { Check, Copy, Code2 } from 'lucide-react';
+import { Check, Copy, Code2, ExternalLink } from 'lucide-react';
 
 interface MarkdownViewProps {
   content: string;
+}
+
+function isSafeLinkHref(url: string): boolean {
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed);
+}
+
+function parseTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map(cell => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|') && !trimmed.includes('-')) return false;
+  const cells = parseTableRow(trimmed);
+  return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
 }
 
 export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
@@ -41,6 +58,51 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
         continue;
       }
 
+      // Markdown table detection: header line with pipes followed by |---|---| separator
+      if (
+        line.includes('|') &&
+        i + 1 < lines.length &&
+        isTableSeparator(lines[i + 1])
+      ) {
+        const headers = parseTableRow(line);
+        const rows: string[][] = [];
+        let j = i + 2;
+        while (j < lines.length && lines[j].includes('|') && lines[j].trim() !== '') {
+          rows.push(parseTableRow(lines[j]));
+          j++;
+        }
+
+        parts.push(
+          <div key={`table-${i}`} className="my-3.5 overflow-x-auto rounded-2xl border border-edge bg-surface shadow-xs">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead className="bg-elevated border-b border-edge">
+                <tr>
+                  {headers.map((header, hIdx) => (
+                    <th key={hIdx} className="px-3.5 py-2.5 font-extrabold text-ink whitespace-nowrap">
+                      {formatInline(header)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-edge/60">
+                {rows.map((row, rIdx) => (
+                  <tr key={rIdx} className="hover:bg-elevated/40 transition-colors">
+                    {headers.map((_, cIdx) => (
+                      <td key={cIdx} className="px-3.5 py-2.5 text-ink align-top leading-relaxed">
+                        {formatInline(row[cIdx] ?? '')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+
+        i = j - 1;
+        continue;
+      }
+
       if (line.startsWith('### ')) {
         parts.push(
           <h3 key={`h3-${i}`} className="text-base font-extrabold text-cta mt-4 mb-1.5 tracking-tight">
@@ -63,6 +125,11 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content }) => {
             {formatInline(line.slice(2))}
           </h1>
         );
+        continue;
+      }
+
+      if (/^(-{3,}|\*{3,})$/.test(line.trim())) {
+        parts.push(<hr key={`hr-${i}`} className="my-3 border-edge" />);
         continue;
       }
 
@@ -146,6 +213,30 @@ function formatInline(text: string): React.ReactNode {
       continue;
     }
 
+    const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)\s]+)\)/);
+    if (linkMatch) {
+      const label = linkMatch[1];
+      const href = linkMatch[2];
+      if (isSafeLinkHref(href)) {
+        tokens.push(
+          <a
+            key={`link-${keyIndex++}`}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-cta font-bold underline decoration-cta/50 hover:decoration-cta underline-offset-2"
+          >
+            <span>{label}</span>
+            <ExternalLink className="w-3 h-3 inline shrink-0" />
+          </a>
+        );
+      } else {
+        tokens.push(label);
+      }
+      remaining = remaining.slice(linkMatch[0].length);
+      continue;
+    }
+
     const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
     if (boldMatch) {
       tokens.push(
@@ -168,7 +259,7 @@ function formatInline(text: string): React.ReactNode {
       continue;
     }
 
-    const nextSpecial = remaining.search(/[`*]/);
+    const nextSpecial = remaining.search(/[`*[]/);
     if (nextSpecial === -1) {
       tokens.push(remaining);
       break;

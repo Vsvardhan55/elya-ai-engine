@@ -7,22 +7,28 @@ interface VoiceAssistantModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSendVoiceQuery: (query: string) => Promise<string>;
+  defaultSpeechRate?: number;
 }
 
 export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   isOpen,
   onClose,
   onSendVoiceQuery,
+  defaultSpeechRate = 1.0,
 }) => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [assistantReply, setAssistantReply] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [speechRate, setSpeechRate] = useState(1.0);
+  const [speechRate, setSpeechRate] = useState(defaultSpeechRate);
   const [autoListen, setAutoListen] = useState(true);
   const [micPermissionMsg, setMicPermissionMsg] = useState('');
   const [manualQuery, setManualQuery] = useState('');
+
+  useEffect(() => {
+    setSpeechRate(defaultSpeechRate);
+  }, [defaultSpeechRate]);
 
   const recognitionRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);

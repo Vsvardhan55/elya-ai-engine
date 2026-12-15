@@ -13,15 +13,40 @@ interface DocumentModalProps {
   attachedDocId?: string | null;
 }
 
+export const MAX_DOC_BYTES = 5 * 1024 * 1024; // 5 MB
+const SUPPORTED_EXT_RE = /\.(pdf|txt|md|markdown|csv|json|ts|js|py|html)$/i;
+
+export function validateDocumentFile(file: File): string | null {
+  if (file.size > MAX_DOC_BYTES) {
+    return `"${file.name}" is larger than 5 MB. Please choose a file under 5 MB.`;
+  }
+  const hasSupportedExt = SUPPORTED_EXT_RE.test(file.name);
+  const hasSupportedMime =
+    file.type.startsWith('text/') ||
+    file.type === 'application/pdf' ||
+    file.type === 'application/json';
+  if (!hasSupportedExt && !hasSupportedMime) {
+    return `Unsupported file type. Supported formats: PDF, TXT, Markdown, CSV, JSON, and code files.`;
+  }
+  return null;
+}
+
 export async function extractDocumentText(file: File): Promise<string> {
+  const validationError = validateDocumentFile(file);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
   if (
     file.type.includes('text') ||
     file.name.endsWith('.md') ||
+    file.name.endsWith('.markdown') ||
     file.name.endsWith('.json') ||
     file.name.endsWith('.ts') ||
     file.name.endsWith('.js') ||
     file.name.endsWith('.py') ||
-    file.name.endsWith('.csv')
+    file.name.endsWith('.csv') ||
+    file.name.endsWith('.html')
   ) {
     return file.text();
   }
@@ -93,7 +118,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
             <div>
               <h2 className="text-sm font-extrabold text-ink">Attach a Document</h2>
               <p className="text-xs text-ink-muted">
-                Upload a TXT, Markdown, PDF, CSV, or code file to chat with ELYA about it.
+                PDF, TXT, Markdown, CSV, JSON, or code files up to 5 MB.
               </p>
             </div>
           </div>
@@ -111,7 +136,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {uploadError && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-200 text-xs">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-200 text-xs font-medium">
               {uploadError}
             </div>
           )}
@@ -134,7 +159,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.txt,.md,.json,.csv,.py,.ts,.js,.html"
+              accept=".pdf,.txt,.md,.markdown,.json,.csv,.py,.ts,.js,.html"
               onChange={e => {
                 if (e.target.files && e.target.files[0]) {
                   handleFileUpload(e.target.files[0]);
@@ -149,7 +174,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
               {isUploading ? 'Reading file...' : 'Click or drop a file here'}
             </p>
             <p className="text-xs text-ink-muted mt-1">
-              Supports PDF, TXT, Markdown, JSON, CSV, and code files
+              Supports PDF, TXT, Markdown, JSON, CSV, and code files (max 5 MB)
             </p>
           </div>
 
@@ -203,7 +228,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
                           }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                             isAttached
-                              ? 'bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400/50 text-emerald-800 dark:text-emerald-300'
+                              ? 'bg-[#B8E6D0]/70 dark:bg-[#B8E6D0]/20 border border-[#B8E6D0] text-[#224d3b] dark:text-[#B8E6D0]'
                               : 'bg-cta hover:bg-cta-hover text-white'
                           }`}
                         >

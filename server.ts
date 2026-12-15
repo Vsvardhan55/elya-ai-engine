@@ -52,9 +52,32 @@ const PORT = parseInt(
   10
 );
 
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_DOC_EXTENSIONS = new Set([
+  '.pdf',
+  '.txt',
+  '.md',
+  '.markdown',
+  '.csv',
+  '.json',
+  '.ts',
+  '.js',
+  '.py',
+  '.html',
+]);
+
+function isSafeAvatarUrl(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/assets/')) return true;
+  if (trimmed.startsWith('https://')) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return trimmed.length < 300000;
+  return false;
+}
+
 const app = express();
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 export interface AuthRequest extends Request {
   user?: User;
@@ -101,11 +124,18 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
   const newUser: User = {
     id: `usr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     email: normalizedEmail,
-    name: name.trim(),
+    name: name.trim().slice(0, 80),
     passwordHash,
     createdAt: new Date().toISOString(),
     avatar: '/assets/mascot/happy.png',
     customInstructions: '',
+    settings: {
+      language: 'English',
+      responseStyle: 'balanced',
+      voiceSpeed: 1.0,
+      autoSpeak: false,
+      useMemory: true,
+    },
   };
 
   db.users.push(newUser);
@@ -144,13 +174,34 @@ app.get('/api/auth/me', authMiddleware, (req: AuthRequest, res: Response) => {
 app.put('/api/auth/profile', authMiddleware, (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { name, avatar, customInstructions } = req.body;
+  const { name, avatar, customInstructions, settings } = req.body;
   const user = db.users.find(u => u.id === req.user!.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   if (typeof name === 'string' && name.trim()) user.name = name.trim().slice(0, 80);
-  if (typeof avatar === 'string') user.avatar = avatar;
+  if (typeof avatar === 'string' && isSafeAvatarUrl(avatar)) user.avatar = avatar.trim();
   if (typeof customInstructions === 'string') user.customInstructions = customInstructions.slice(0, 4000);
+
+  if (settings && typeof settings === 'object') {
+    const cur = user.settings || {};
+    const next = { ...cur };
+    if (typeof settings.language === 'string' && settings.language.trim()) {
+      next.language = settings.language.trim().slice(0, 40);
+    }
+    if (settings.responseStyle === 'balanced' || settings.responseStyle === 'concise' || settings.responseStyle === 'detailed') {
+      next.responseStyle = settings.responseStyle;
+    }
+    if (typeof settings.voiceSpeed === 'number' && Number.isFinite(settings.voiceSpeed)) {
+      next.voiceSpeed = Math.min(1.5, Math.max(0.75, settings.voiceSpeed));
+    }
+    if (typeof settings.autoSpeak === 'boolean') {
+      next.autoSpeak = settings.autoSpeak;
+    }
+    if (typeof settings.useMemory === 'boolean') {
+      next.useMemory = settings.useMemory;
+    }
+    user.settings = next;
+  }
 
   db.save();
   const { passwordHash: _, ...safeUser } = user;
@@ -195,7 +246,7 @@ app.post('/api/conversations', authMiddleware, (req: AuthRequest, res: Response)
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     model: GEMINI_MODEL,
-    mode: typeof mode === 'string' ? (mode as Conversation['mode']) : 'chat',
+    mode: typeof mode === 'string' ? mode : 'chat',
     systemPrompt: typeof systemPrompt === 'string' ? systemPrompt : '',
   };
 
@@ -225,7 +276,7 @@ app.put('/api/conversations/:id', authMiddleware, (req: AuthRequest, res: Respon
 
   const { title, mode, systemPrompt } = req.body;
   if (typeof title === 'string' && title.trim()) conv.title = title.trim().slice(0, 80);
-  if (typeof mode === 'string') conv.mode = mode as Conversation['mode'];
+  if (typeof mode === 'string') conv.mode = mode;
   if (typeof systemPrompt === 'string') conv.systemPrompt = systemPrompt;
   conv.updatedAt = new Date().toISOString();
 
@@ -302,6 +353,26 @@ app.post('/api/messages', authMiddleware, (req: AuthRequest, res: Response) => {
   res.status(201).json({ message: newMsg });
 });
 
+app.put('/api/messages/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const { id } = req.params;
+  const { content } = req.body;
+  if (typeof content !== 'string' || !content.trim()) {
+    return res.status(400).json({ error: 'Message content is required' });
+  }
+
+  const msg = db.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ error: 'Message not found' });
+
+  const conv = db.conversations.find(c => c.id === msg.conversationId && c.userId === req.user!.id);
+  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+
+  msg.content = content.trim();
+  conv.updatedAt = new Date().toISOString();
+  db.save();
+  res.json({ message: msg });
+});
+
 app.patch('/api/messages/:id/feedback', authMiddleware, (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
@@ -364,8 +435,14 @@ app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) =>
   }
 
   const user = req.user;
-  const userMemories = user ? db.memories.filter(m => m.userId === user.id).map(m => m.fact) : [];
+  const allowMemory = user?.settings?.useMemory !== false;
+  const userMemories =
+    user && allowMemory
+      ? db.memories.filter(m => m.userId === user.id).map(m => m.fact)
+      : [];
   const userInstructions = user?.customInstructions || '';
+  const language = user?.settings?.language || 'English';
+  const responseStyle = user?.settings?.responseStyle || 'balanced';
 
   const systemInstruction = buildSystemPrompt({
     messages: sanitizedMessages,
@@ -373,6 +450,8 @@ app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) =>
     userInstructions,
     memories: userMemories,
     documentContext: typeof documentContext === 'string' ? documentContext : undefined,
+    language,
+    responseStyle,
   });
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -388,6 +467,8 @@ app.post('/api/chat', authMiddleware, async (req: AuthRequest, res: Response) =>
         userInstructions,
         memories: userMemories,
         documentContext: typeof documentContext === 'string' ? documentContext : undefined,
+        language,
+        responseStyle,
       },
       res,
       systemInstruction
@@ -435,6 +516,25 @@ app.post('/api/memories', authMiddleware, (req: AuthRequest, res: Response) => {
   res.status(201).json({ memory: item });
 });
 
+app.put('/api/memories/:id', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const { id } = req.params;
+  const { fact, category } = req.body;
+  const mem = db.memories.find(m => m.id === id && m.userId === req.user!.id);
+  if (!mem) return res.status(404).json({ error: 'Memory item not found' });
+
+  if (typeof fact === 'string' && fact.trim()) {
+    mem.fact = fact.trim().slice(0, 500);
+  }
+  const allowedCategories = new Set(['preference', 'personal', 'technical', 'work']);
+  if (typeof category === 'string' && allowedCategories.has(category)) {
+    mem.category = category as MemoryItem['category'];
+  }
+
+  db.save();
+  res.json({ memory: mem });
+});
+
 app.delete('/api/memories/:id', authMiddleware, (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
   const { id } = req.params;
@@ -442,6 +542,16 @@ app.delete('/api/memories/:id', authMiddleware, (req: AuthRequest, res: Response
   if (index === -1) return res.status(404).json({ error: 'Memory item not found' });
 
   db.memories.splice(index, 1);
+  db.save();
+  res.json({ success: true });
+});
+
+app.delete('/api/memories', authMiddleware, (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+  const userId = req.user.id;
+  const remaining = db.memories.filter(m => m.userId !== userId);
+  db.memories.length = 0;
+  db.memories.push(...remaining);
   db.save();
   res.json({ success: true });
 });
@@ -461,12 +571,25 @@ app.post('/api/documents/upload', authMiddleware, (req: AuthRequest, res: Respon
     return res.status(400).json({ error: 'Document name and text content are required' });
   }
 
+  const ext = path.extname(name.trim().toLowerCase());
+  if (ext && !ALLOWED_DOC_EXTENSIONS.has(ext)) {
+    return res.status(400).json({
+      error: 'Unsupported file type. Supported formats: PDF, TXT, Markdown, CSV, JSON, and code files.',
+    });
+  }
+
+  if (typeof fileSize === 'number' && fileSize > MAX_DOCUMENT_BYTES) {
+    return res.status(400).json({
+      error: 'File is too large. Please upload a document up to 5 MB.',
+    });
+  }
+
   const docItem: DocumentItem = {
     id: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     userId: req.user.id,
     name: name.trim().slice(0, 160),
     fileSize: typeof fileSize === 'number' ? fileSize : textContent.length,
-    mimeType: typeof mimeType === 'string' ? mimeType : 'text/plain',
+    mimeType: typeof mimeType === 'string' ? mimeType.slice(0, 120) : 'text/plain',
     textContent: textContent.slice(0, 100000),
     uploadedAt: new Date().toISOString(),
     chunksCount: Math.ceil(textContent.length / 1000),

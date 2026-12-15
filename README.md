@@ -1,23 +1,16 @@
-# ELYA AI — Personal Cloud AI Companion
+# ELYA AI — Your Cute Personal AI Companion 💜
 
-**ELYA AI** is a lightweight, friendly personal AI assistant powered by **Google Gemini** (`gemini-3.5-flash-lite`) with a **Lavender Dream** interface in both Light and Dark modes.
+**ELYA AI** is a simple, friendly personal cloud AI assistant powered by **Google Gemini** (`gemini-3.5-flash-lite`) with **Lavender Dream 💜** (Light) and **Midnight Galaxy 🌙** (Dark) themes.
 
 ---
 
 ## Navigation
 
-ELYA AI is organized into three simple sections:
+ELYA AI uses three primary navigation sections:
 
-1. **USE** — Simple Home Screen (`"Hey! I'm ELYA 💜"`) + main conversational AI chat with streaming replies, copy, regenerate, clear conversation, document attachments, and browser voice input.
-2. **ACTIONS** — Quick one-click AI actions:
-   - Summarize text
-   - Explain anything
-   - Translate text
-   - Write content
-   - Improve grammar
-   - Generate ideas
-   - Analyze uploaded documents
-3. **MANAGE** — Search & manage chat history, saved conversations, AI memory, uploaded documents, user profile, Light/Dark theme, and Cloud AI connection status.
+1. **HOME** — Warm welcome dashboard (`"Hey! I'm ELYA 💜"`), large chat bar, 6 quick suggestion starters, recent conversations, and AI tool shortcuts.
+2. **USE** — Full conversational workspace (streaming replies, edit & resend messages, copy, regenerate, read aloud, voice input, document attachment, quick history) plus built-in **AI Tools** for Writing, Learning, and Productivity.
+3. **MANAGE** — History search/rename/export/delete, transparent personal Memory & instructions, uploaded Document previews, Profile & Preferences (Lavender Dream / Midnight Galaxy themes, language, voice speed, privacy controls), and Cloud AI status.
 
 ---
 

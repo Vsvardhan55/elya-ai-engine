@@ -1,11 +1,11 @@
 import React from 'react';
-import { Sun, Moon, Sparkles, MessageCircleHeart, FolderCog } from 'lucide-react';
+import { Sun, Moon, Home, MessageCircleHeart, FolderCog } from 'lucide-react';
 import { AiStatus, PrimaryTab, ThemeMode } from '../types';
 import { ElyaMascot, ElyaExpression } from './ElyaMascot';
 
 interface NavbarProps {
   activeTab: PrimaryTab;
-  onSelectTab: (tab: PrimaryTab, goHome?: boolean) => void;
+  onSelectTab: (tab: PrimaryTab) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   aiStatus: AiStatus;
@@ -21,17 +21,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   mascotExpression = 'happy',
 }) => {
   const navItems: Array<{ id: PrimaryTab; label: string; icon: React.ReactNode }> = [
+    { id: 'home', label: 'HOME', icon: <Home className="w-3.5 h-3.5" /> },
     { id: 'use', label: 'USE', icon: <MessageCircleHeart className="w-3.5 h-3.5" /> },
-    { id: 'actions', label: 'ACTIONS', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'manage', label: 'MANAGE', icon: <FolderCog className="w-3.5 h-3.5" /> },
   ];
 
   return (
     <header className="h-14 border-b border-edge bg-surface/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-4 sm:gap-8 z-30 select-none shrink-0">
-      {/* Zone 1: Brand wordmark */}
+      {/* Zone 1: Single-line Brand */}
       <button
         type="button"
-        onClick={() => onSelectTab('use', true)}
+        onClick={() => onSelectTab('home')}
         className="flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xl py-1 pr-1"
       >
         <ElyaMascot
@@ -46,9 +46,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </span>
       </button>
 
-      {/* Zone 2: Three primary navigation sections */}
+      {/* Zone 2: Strictly THREE Primary Sections (HOME | USE | MANAGE) */}
       <nav
-        aria-label="Primary sections"
+        aria-label="Primary navigation"
         className="flex items-center gap-1 p-1 rounded-2xl bg-elevated border border-edge shrink-0"
       >
         {navItems.map(item => {
@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTab(item.id, false)}
+              onClick={() => onSelectTab(item.id)}
               className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold tracking-wide transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? 'bg-gradient-to-r from-[#B8A1E3] via-[#D8B4E2] to-[#F6C6D8] text-[#40334F] shadow-sm'
@@ -71,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         })}
       </nav>
 
-      {/* Zone 3: Cloud status & Light/Dark mode toggle */}
+      {/* Zone 3: Cloud status & Lavender Dream / Midnight Galaxy toggle */}
       <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
@@ -89,8 +89,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-label={theme === 'dark' ? 'Switch to Lavender Dream light mode' : 'Switch to Midnight Galaxy dark mode'}
+          title={theme === 'dark' ? 'Lavender Dream (Light)' : 'Midnight Galaxy (Dark)'}
           className="p-2 rounded-xl bg-elevated hover:bg-hover border border-edge text-ink transition-colors cursor-pointer shrink-0"
         >
           {theme === 'dark' ? (

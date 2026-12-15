@@ -12,23 +12,25 @@
   --elya-primary: #b8a1e3;
   --elya-secondary: #f6c6d8;
   --elya-accent: #b9ddf5;
+  --elya-mint: #b8e6d0;
   --elya-cta: #7e61bf;
   --elya-cta-hover: #6c4fb0;
 }
 
 .dark {
-  --elya-canvas: #151026;
-  --elya-surface: #1f1838;
-  --elya-elevated: #282047;
-  --elya-hover: #33295c;
-  --elya-edge: #413572;
+  --elya-canvas: #130e24;
+  --elya-surface: #1e1736;
+  --elya-elevated: #281f47;
+  --elya-hover: #34295b;
+  --elya-edge: #433673;
   --elya-ink: #f4eeff;
-  --elya-ink-muted: #bfb1d9;
+  --elya-ink-muted: #c3b4df;
   --elya-primary: #b8a1e3;
   --elya-secondary: #f6c6d8;
   --elya-accent: #b9ddf5;
-  --elya-cta: #9575d6;
-  --elya-cta-hover: #a78be3;
+  --elya-mint: #b8e6d0;
+  --elya-cta: #9b7ce0;
+  --elya-cta-hover: #ad91ea;
 }
 
 @theme {
@@ -45,6 +47,7 @@
   --color-brand: var(--elya-primary);
   --color-blush: var(--elya-secondary);
   --color-sky: var(--elya-accent);
+  --color-mint: var(--elya-mint);
   --color-cta: var(--elya-cta);
   --color-cta-hover: var(--elya-cta-hover);
 }
@@ -78,7 +81,6 @@
   }
 }
 
-/* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -112,17 +114,19 @@
   animation: fadeIn 0.22s ease-out forwards;
 }
 
-/* Soft Lavender Dream Pastel Backdrop */
+/* Soft Lavender Dream & Midnight Galaxy Backdrops */
 .lavender-backdrop {
   background:
     radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.28), transparent 72%),
-    radial-gradient(ellipse 40% 42% at 22% 14%, rgba(246, 198, 216, 0.26), transparent 68%),
-    radial-gradient(ellipse 40% 42% at 78% 14%, rgba(185, 221, 245, 0.26), transparent 68%);
+    radial-gradient(ellipse 40% 42% at 18% 16%, rgba(246, 198, 216, 0.25), transparent 68%),
+    radial-gradient(ellipse 40% 42% at 84% 16%, rgba(185, 221, 245, 0.25), transparent 68%),
+    radial-gradient(ellipse 35% 35% at 62% 85%, rgba(184, 230, 208, 0.16), transparent 65%);
 }
 
 .dark .lavender-backdrop {
   background:
-    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.22), transparent 72%),
-    radial-gradient(ellipse 40% 42% at 22% 14%, rgba(246, 198, 216, 0.14), transparent 68%),
-    radial-gradient(ellipse 40% 42% at 78% 14%, rgba(185, 221, 245, 0.14), transparent 68%);
+    radial-gradient(ellipse 68% 54% at 50% -10%, rgba(184, 161, 227, 0.24), transparent 72%),
+    radial-gradient(ellipse 40% 42% at 18% 16%, rgba(246, 198, 216, 0.13), transparent 68%),
+    radial-gradient(ellipse 40% 42% at 84% 16%, rgba(185, 221, 245, 0.13), transparent 68%),
+    radial-gradient(ellipse 35% 35% at 62% 85%, rgba(184, 230, 208, 0.08), transparent 65%);
 }

@@ -2,7 +2,6 @@ import { User, Conversation, Message, MemoryItem, DocumentItem, AiStatus, Assist
 
 let inMemoryAuthToken: string | null = null;
 
-// Clean up any legacy browser token key so tokens remain strictly in memory
 if (typeof window !== 'undefined') {
   try {
     window.localStorage.removeItem('elya_auth_token');
@@ -132,6 +131,14 @@ export const api = {
     return res.message;
   },
 
+  async updateMessage(id: string, content: string): Promise<Message> {
+    const res = await request<{ message: Message }>(`/api/messages/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    });
+    return res.message;
+  },
+
   async saveMessageFeedback(messageId: string, feedback: 'like' | 'dislike'): Promise<Message> {
     const res = await request<{ message: Message }>(`/api/messages/${messageId}/feedback`, {
       method: 'PATCH',
@@ -254,8 +261,20 @@ export const api = {
     return res.memory;
   },
 
+  async updateMemory(id: string, updates: { fact?: string; category?: string }): Promise<MemoryItem> {
+    const res = await request<{ memory: MemoryItem }>(`/api/memories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+    return res.memory;
+  },
+
   async deleteMemory(id: string): Promise<void> {
     await request(`/api/memories/${id}`, { method: 'DELETE' });
+  },
+
+  async clearAllMemories(): Promise<void> {
+    await request('/api/memories', { method: 'DELETE' });
   },
 
   // Documents

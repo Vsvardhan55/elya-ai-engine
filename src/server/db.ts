@@ -2,6 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 
+export interface UserSettings {
+  language?: string;
+  responseStyle?: 'balanced' | 'concise' | 'detailed';
+  voiceSpeed?: number;
+  autoSpeak?: boolean;
+  useMemory?: boolean;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -12,6 +20,7 @@ export interface User {
   customInstructions?: string;
   preferredModel?: string;
   temperature?: number;
+  settings?: UserSettings;
 }
 
 export interface Message {
@@ -38,7 +47,7 @@ export interface Conversation {
   createdAt: string;
   updatedAt: string;
   model: string;
-  mode: 'chat' | 'coding' | 'writing' | 'learning' | 'document' | 'creative';
+  mode: string;
   systemPrompt?: string;
   attachedDocumentIds?: string[];
 }
@@ -75,12 +84,10 @@ const DATA_DIR = process.env.ELYA_DATA_DIR
   : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'elya_db.json');
 
-// Ensure data folder exists
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-// In-memory cache synced to disk
 let dbCache: DatabaseSchema = {
   users: [],
   conversations: [],
@@ -89,7 +96,6 @@ let dbCache: DatabaseSchema = {
   documents: [],
 };
 
-// Initialize DB with seed user and sample conversation
 function initDatabase() {
   if (fs.existsSync(DB_FILE)) {
     try {
@@ -100,7 +106,6 @@ function initDatabase() {
     }
   }
 
-  // Ensure default demo user exists
   if (!dbCache.users.some(u => u.email === 'demo@elya.ai')) {
     const demoPasswordHash = bcrypt.hashSync('password123', 8);
     const demoUser: User = {
@@ -108,15 +113,19 @@ function initDatabase() {
       email: 'demo@elya.ai',
       name: 'Alex Vance',
       passwordHash: demoPasswordHash,
-      avatar: '/assets/aistudio/c5cdd587-fd43-48ae-af48-dc9a543199d0_7b41f465.png',
+      avatar: '/assets/mascot/happy.png',
       createdAt: new Date().toISOString(),
       customInstructions: 'Be warm, clear, concise, and helpful.',
-      preferredModel: 'gemini-4-hydrogen',
-      temperature: 0.7,
+      settings: {
+        language: 'English',
+        responseStyle: 'balanced',
+        voiceSpeed: 1.0,
+        autoSpeak: false,
+        useMemory: true,
+      },
     };
     dbCache.users.push(demoUser);
 
-    // Initial conversation
     const convId = 'conv_welcome_001';
     dbCache.conversations.push({
       id: convId,
@@ -124,7 +133,7 @@ function initDatabase() {
       title: 'Welcome to ELYA AI',
       createdAt: new Date(Date.now() - 3600000).toISOString(),
       updatedAt: new Date().toISOString(),
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
       mode: 'chat',
     });
 
@@ -140,28 +149,18 @@ function initDatabase() {
         id: 'msg_002',
         conversationId: convId,
         role: 'assistant',
-        content: `Hey! I'm **ELYA** — your personal cloud AI companion.\n\nHere are a few things we can do together right away:\n\n- **Chat & Brainstorm**: Ask questions, draft messages, or talk through ideas.\n- **Quick AI Actions**: Summarize text, translate languages, polish grammar, or explain tricky topics.\n- **Document Understanding**: Upload notes, PDFs, or code files and ask me anything about them.\n- **Voice Mode**: Speak naturally with microphone input and voice replies.\n\nWhat would you like to explore first?`,
+        content: `Hey! Welcome back 💜 I'm **ELYA**, your personal AI companion.\n\nHere are a few things we can work on together:\n\n- **Chat & Brainstorm**: Ask anything, explore ideas, or talk through problems.\n- **Quick AI Tools**: Write, polish grammar, translate, summarize, or build study notes.\n- **Document Understanding**: Upload TXT, Markdown, CSV, or PDF files and ask questions about them.\n- **Voice Conversations**: Tap the microphone whenever you want to speak out loud.\n\nWhat shall we create today?`,
         createdAt: new Date(Date.now() - 3400000).toISOString(),
       }
     );
 
-    // Sample initial memories
-    dbCache.memories.push(
-      {
-        id: 'mem_001',
-        userId: demoUser.id,
-        fact: 'Prefers TypeScript, Tailwind CSS, and strict type safety in all examples.',
-        category: 'technical',
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'mem_002',
-        userId: demoUser.id,
-        fact: 'Working on full-stack AI native applications and cross-platform desktop software.',
-        category: 'work',
-        createdAt: new Date().toISOString(),
-      }
-    );
+    dbCache.memories.push({
+      id: 'mem_001',
+      userId: demoUser.id,
+      fact: 'Prefers clear, practical explanations with friendly structure.',
+      category: 'preference',
+      createdAt: new Date().toISOString(),
+    });
 
     saveDatabase();
   }

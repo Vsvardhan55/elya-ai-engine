@@ -1,12 +1,18 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  AlignLeft,
-  Lightbulb,
-  Languages,
   PenTool,
   SpellCheck,
+  RefreshCw,
+  Mail,
+  MessageSquareHeart,
+  Lightbulb,
+  AlignLeft,
+  Languages,
+  BookOpen,
   Sparkles,
   FileSearch,
+  ListChecks,
+  FolderKanban,
   ArrowLeft,
   Copy,
   Check,
@@ -20,7 +26,8 @@ import { extractDocumentText } from './DocumentModal';
 import { MarkdownView } from './MarkdownView';
 import { ElyaMascot } from './ElyaMascot';
 
-interface ActionsViewProps {
+interface ActionsPanelProps {
+  initialActionId?: ActionId | null;
   documents: DocumentItem[];
   onDocumentUploaded: (doc: DocumentItem) => void;
   onContinueInChat: (title: string, userPrompt: string, assistantReply: string) => void;
@@ -28,6 +35,7 @@ interface ActionsViewProps {
 
 interface ActionMeta {
   id: ActionId;
+  group: 'Writing' | 'Learning' | 'Productivity';
   title: string;
   description: string;
   placeholder: string;
@@ -37,70 +45,142 @@ interface ActionMeta {
 }
 
 const ACTIONS: ActionMeta[] = [
-  {
-    id: 'summarize',
-    title: 'Summarize text',
-    description: 'Turn long articles, notes, or emails into clear key takeaways.',
-    placeholder: 'Paste the text you want ELYA to summarize...',
-    ctaLabel: 'Summarize',
-    accentBg: 'bg-[#B8A1E3]/25 text-cta',
-    icon: <AlignLeft className="w-5 h-5" />,
-  },
-  {
-    id: 'explain',
-    title: 'Explain anything',
-    description: 'Break down complex ideas in simple, everyday language.',
-    placeholder: 'What topic or concept should ELYA explain?',
-    ctaLabel: 'Explain',
-    accentBg: 'bg-[#B9DDF5]/45 dark:bg-[#B9DDF5]/20 text-[#2b6287] dark:text-[#B9DDF5]',
-    icon: <Lightbulb className="w-5 h-5" />,
-  },
-  {
-    id: 'translate',
-    title: 'Translate text',
-    description: 'Translate naturally into another language while keeping tone intact.',
-    placeholder: 'Paste the text you want translated...',
-    ctaLabel: 'Translate',
-    accentBg: 'bg-[#F6C6D8]/40 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8]',
-    icon: <Languages className="w-5 h-5" />,
-  },
+  // WRITING
   {
     id: 'write',
+    group: 'Writing',
     title: 'Write content',
-    description: 'Draft emails, announcements, blog posts, or friendly notes.',
-    placeholder: 'Describe what you want ELYA to write...',
-    ctaLabel: 'Write',
+    description: 'Draft articles, stories, announcements, or friendly messages.',
+    placeholder: 'Describe what you would like ELYA to write...',
+    ctaLabel: 'Write Content',
     accentBg: 'bg-[#B8A1E3]/25 text-cta',
-    icon: <PenTool className="w-5 h-5" />,
+    icon: <PenTool className="w-4 h-4" />,
   },
   {
     id: 'grammar',
+    group: 'Writing',
     title: 'Improve grammar',
-    description: 'Fix spelling, grammar, and awkward phrasing gently.',
-    placeholder: 'Paste your draft to polish grammar and clarity...',
-    ctaLabel: 'Polish Writing',
+    description: 'Fix spelling, punctuation, and smooth out phrasing.',
+    placeholder: 'Paste your text to polish grammar and clarity...',
+    ctaLabel: 'Improve Grammar',
     accentBg: 'bg-[#B9DDF5]/45 dark:bg-[#B9DDF5]/20 text-[#2b6287] dark:text-[#B9DDF5]',
-    icon: <SpellCheck className="w-5 h-5" />,
+    icon: <SpellCheck className="w-4 h-4" />,
   },
   {
-    id: 'ideas',
-    title: 'Generate ideas',
-    description: 'Brainstorm creative names, plans, topics, or gift ideas.',
-    placeholder: 'What do you need fresh ideas for?',
-    ctaLabel: 'Brainstorm',
+    id: 'rewrite',
+    group: 'Writing',
+    title: 'Rewrite text',
+    description: 'Make your text clearer, warmer, or more concise.',
+    placeholder: 'Paste the text you want ELYA to rewrite...',
+    ctaLabel: 'Rewrite Text',
     accentBg: 'bg-[#F6C6D8]/40 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8]',
-    icon: <Sparkles className="w-5 h-5" />,
+    icon: <RefreshCw className="w-4 h-4" />,
+  },
+  {
+    id: 'email',
+    group: 'Writing',
+    title: 'Generate emails',
+    description: 'Create clear, polite emails with a fitting subject line.',
+    placeholder: 'Who is the email for, and what should it say?',
+    ctaLabel: 'Draft Email',
+    accentBg: 'bg-[#B8E6D0]/55 dark:bg-[#B8E6D0]/20 text-[#225a41] dark:text-[#B8E6D0]',
+    icon: <Mail className="w-4 h-4" />,
+  },
+  {
+    id: 'captions',
+    group: 'Writing',
+    title: 'Generate captions',
+    description: 'Create engaging social captions in a few voice options.',
+    placeholder: 'Describe your photo, post, or vibe...',
+    ctaLabel: 'Create Captions',
+    accentBg: 'bg-[#F6C6D8]/40 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8]',
+    icon: <MessageSquareHeart className="w-4 h-4" />,
+  },
+  // LEARNING
+  {
+    id: 'explain',
+    group: 'Learning',
+    title: 'Explain anything',
+    description: 'Understand tricky concepts in simple, everyday words.',
+    placeholder: 'What topic or question should ELYA explain?',
+    ctaLabel: 'Explain Simply',
+    accentBg: 'bg-[#B9DDF5]/45 dark:bg-[#B9DDF5]/20 text-[#2b6287] dark:text-[#B9DDF5]',
+    icon: <Lightbulb className="w-4 h-4" />,
+  },
+  {
+    id: 'summarize',
+    group: 'Learning',
+    title: 'Summarize text',
+    description: 'Turn long articles or notes into quick key takeaways.',
+    placeholder: 'Paste the text you want summarized...',
+    ctaLabel: 'Summarize',
+    accentBg: 'bg-[#B8A1E3]/25 text-cta',
+    icon: <AlignLeft className="w-4 h-4" />,
+  },
+  {
+    id: 'translate',
+    group: 'Learning',
+    title: 'Translate languages',
+    description: 'Translate naturally while keeping original meaning.',
+    placeholder: 'Paste the text you want translated...',
+    ctaLabel: 'Translate',
+    accentBg: 'bg-[#F6C6D8]/40 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8]',
+    icon: <Languages className="w-4 h-4" />,
+  },
+  {
+    id: 'study_notes',
+    group: 'Learning',
+    title: 'Create study notes',
+    description: 'Organize any topic into clean, memorable study notes.',
+    placeholder: 'Paste lecture notes, text, or enter a study topic...',
+    ctaLabel: 'Create Study Notes',
+    accentBg: 'bg-[#B8E6D0]/55 dark:bg-[#B8E6D0]/20 text-[#225a41] dark:text-[#B8E6D0]',
+    icon: <BookOpen className="w-4 h-4" />,
+  },
+  // PRODUCTIVITY
+  {
+    id: 'ideas',
+    group: 'Productivity',
+    title: 'Generate ideas',
+    description: 'Brainstorm fresh concepts, plans, names, or topics.',
+    placeholder: 'What are you brainstorming ideas for?',
+    ctaLabel: 'Generate Ideas',
+    accentBg: 'bg-[#B8A1E3]/25 text-cta',
+    icon: <Sparkles className="w-4 h-4" />,
   },
   {
     id: 'document',
-    title: 'Analyze uploaded documents',
-    description: 'Upload a file or choose a saved document and ask ELYA about it.',
-    placeholder: 'Optional question (e.g., "Summarize key points and next steps")...',
+    group: 'Productivity',
+    title: 'Analyze documents',
+    description: 'Upload or pick a file to ask questions and summarize it.',
+    placeholder: 'What would you like to know about this document?',
     ctaLabel: 'Analyze Document',
-    accentBg: 'bg-[#B8A1E3]/25 text-cta',
-    icon: <FileSearch className="w-5 h-5" />,
+    accentBg: 'bg-[#B9DDF5]/45 dark:bg-[#B9DDF5]/20 text-[#2b6287] dark:text-[#B9DDF5]',
+    icon: <FileSearch className="w-4 h-4" />,
+  },
+  {
+    id: 'extract',
+    group: 'Productivity',
+    title: 'Extract key information',
+    description: 'Pull out dates, action items, names, and core facts.',
+    placeholder: 'Paste text or notes to extract key information from...',
+    ctaLabel: 'Extract Key Info',
+    accentBg: 'bg-[#B8E6D0]/55 dark:bg-[#B8E6D0]/20 text-[#225a41] dark:text-[#B8E6D0]',
+    icon: <ListChecks className="w-4 h-4" />,
+  },
+  {
+    id: 'organize',
+    group: 'Productivity',
+    title: 'Organize information',
+    description: 'Turn messy notes into clear headings, lists, or tables.',
+    placeholder: 'Paste messy notes, tasks, or thoughts to organize...',
+    ctaLabel: 'Organize Info',
+    accentBg: 'bg-[#F6C6D8]/40 dark:bg-[#F6C6D8]/20 text-[#8b3f63] dark:text-[#F6C6D8]',
+    icon: <FolderKanban className="w-4 h-4" />,
   },
 ];
+
+const GROUPS: Array<'Writing' | 'Learning' | 'Productivity'> = ['Writing', 'Learning', 'Productivity'];
 
 const TARGET_LANGUAGES = [
   'Spanish',
@@ -115,12 +195,13 @@ const TARGET_LANGUAGES = [
   'Arabic',
 ];
 
-export const ActionsView: React.FC<ActionsViewProps> = ({
+export const ActionsPanel: React.FC<ActionsPanelProps> = ({
+  initialActionId = null,
   documents,
   onDocumentUploaded,
   onContinueInChat,
 }) => {
-  const [selectedId, setSelectedId] = useState<ActionId | null>(null);
+  const [selectedId, setSelectedId] = useState<ActionId | null>(initialActionId);
   const [inputText, setInputText] = useState('');
   const [targetLang, setTargetLang] = useState('Spanish');
   const [selectedDocId, setSelectedDocId] = useState<string>(documents[0]?.id || '');
@@ -133,6 +214,14 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (initialActionId) {
+      setSelectedId(initialActionId);
+      setOutput('');
+      setError('');
+    }
+  }, [initialActionId]);
 
   const selectedAction = ACTIONS.find(a => a.id === selectedId) || null;
   const activeDoc = documents.find(d => d.id === selectedDocId) || documents[0] || null;
@@ -190,7 +279,7 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
       prompt = `Translate the following text into ${targetLang}:\n\n${prompt}`;
     } else if (selectedAction.id === 'document' && activeDoc) {
       docContext = `Attached File: ${activeDoc.name}\n\nContent:\n${activeDoc.textContent}`;
-      prompt = prompt || `Please analyze "${activeDoc.name}" and provide a clear summary and key insights.`;
+      prompt = prompt || `Please analyze "${activeDoc.name}" and summarize its key takeaways.`;
     }
 
     setLastSubmittedPrompt(prompt);
@@ -227,47 +316,56 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
 
   if (!selectedAction) {
     return (
-      <main className="flex-1 overflow-y-auto lavender-backdrop px-4 sm:px-6 py-8">
-        <div className="max-w-4xl mx-auto space-y-6 animate-fadeIn">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+        <div className="max-w-4xl mx-auto space-y-7 animate-fadeIn">
           <div className="flex items-center gap-3">
-            <ElyaMascot expression="excited" size={56} animated priority />
+            <ElyaMascot expression="excited" size={50} animated />
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-ink">AI Actions</h1>
+              <h2 className="text-lg sm:text-xl font-black text-ink">ELYA AI Tools</h2>
               <p className="text-xs sm:text-sm text-ink-muted">
-                Pick a quick action and ELYA will handle the rest.
+                Choose a helpful writing, learning, or productivity tool below.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {ACTIONS.map(action => (
-              <button
-                key={action.id}
-                type="button"
-                onClick={() => openAction(action.id)}
-                className="group p-5 rounded-3xl bg-surface border border-edge hover:border-[#B8A1E3] shadow-sm hover:shadow-md transition-all text-left cursor-pointer flex flex-col gap-3"
-              >
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${action.accentBg} group-hover:scale-105 transition-transform`}>
-                  {action.icon}
+          {GROUPS.map(group => {
+            const groupItems = ACTIONS.filter(a => a.group === group);
+            return (
+              <section key={group} className="space-y-3">
+                <h3 className="text-xs font-extrabold tracking-wider uppercase text-ink-muted">
+                  {group}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {groupItems.map(action => (
+                    <button
+                      key={action.id}
+                      type="button"
+                      onClick={() => openAction(action.id)}
+                      className="group p-4 rounded-2xl bg-surface border border-edge hover:border-[#B8A1E3] shadow-xs hover:shadow-md transition-all text-left cursor-pointer flex items-start gap-3"
+                    >
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${action.accentBg} group-hover:scale-105 transition-transform`}>
+                        {action.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-ink">{action.title}</p>
+                        <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+                          {action.description}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-ink">{action.title}</h2>
-                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                    {action.description}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
+              </section>
+            );
+          })}
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex-1 overflow-y-auto lavender-backdrop px-4 sm:px-6 py-6">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
       <div className="max-w-3xl mx-auto space-y-5 animate-fadeIn">
-        {/* Back + Action Heading */}
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -278,16 +376,15 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-hover border border-edge text-xs font-bold text-ink cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>All Actions</span>
+            <span>All AI Tools</span>
           </button>
 
           <div className="flex items-center gap-2">
             <div className={`p-1.5 rounded-xl ${selectedAction.accentBg}`}>{selectedAction.icon}</div>
-            <h1 className="text-base sm:text-lg font-black text-ink">{selectedAction.title}</h1>
+            <h2 className="text-sm sm:text-base font-black text-ink">{selectedAction.title}</h2>
           </div>
         </div>
 
-        {/* Simple Single-Step Form */}
         <form
           onSubmit={handleRunAction}
           className="p-5 rounded-3xl bg-surface border border-edge shadow-sm space-y-4"
@@ -317,12 +414,12 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
           {selectedAction.id === 'document' && (
             <div className="space-y-3 p-3.5 rounded-2xl bg-elevated border border-edge">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink">Document to analyze</span>
+                <span className="text-xs font-bold text-ink">Choose or upload document (max 5 MB)</span>
                 <div>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".pdf,.txt,.md,.json,.csv,.py,.ts,.js,.html"
+                    accept=".pdf,.txt,.md,.markdown,.json,.csv,.py,.ts,.js,.html"
                     onChange={e => {
                       if (e.target.files?.[0]) handleUploadFile(e.target.files[0]);
                     }}
@@ -335,7 +432,7 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-hover border border-edge text-xs font-bold text-cta cursor-pointer transition-colors"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{isUploading ? 'Uploading...' : 'Upload new file'}</span>
+                    <span>{isUploading ? 'Uploading...' : 'Upload file'}</span>
                   </button>
                 </div>
               </div>
@@ -354,7 +451,7 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
                 </select>
               ) : (
                 <p className="text-xs text-ink-muted">
-                  No documents uploaded yet. Upload a TXT, Markdown, CSV, PDF, or code file above.
+                  No documents yet. Upload a PDF, TXT, Markdown, CSV, or code file above.
                 </p>
               )}
             </div>
@@ -380,7 +477,6 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
           </div>
         </form>
 
-        {/* Friendly Error */}
         {error && (
           <div className="p-4 rounded-2xl bg-surface border border-rose-300/70 dark:border-rose-700/60 flex items-center gap-3">
             <ElyaMascot expression="crying" size={44} animated={false} />
@@ -388,7 +484,6 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
           </div>
         )}
 
-        {/* Result Output */}
         {(output || isRunning) && (
           <div className="p-5 rounded-3xl bg-surface border border-edge shadow-sm space-y-4 animate-fadeIn">
             <div className="flex items-center justify-between gap-3 border-b border-edge pb-3">
@@ -439,6 +534,6 @@ export const ActionsView: React.FC<ActionsViewProps> = ({
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 };

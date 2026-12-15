@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  ActionId,
   AiStatus,
   Conversation,
   DocumentItem,
@@ -11,8 +12,8 @@ import {
 } from './types';
 import { api, clearAuthToken } from './services/api';
 import { Navbar } from './components/Navbar';
+import { HomeView } from './components/HomeView';
 import { ChatArea } from './components/ChatArea';
-import { ActionsView } from './components/ActionsView';
 import { ManageView } from './components/ManageView';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { DocumentModal } from './components/DocumentModal';
@@ -20,9 +21,11 @@ import { AuthModal } from './components/AuthModal';
 import { ElyaExpression } from './components/ElyaMascot';
 
 export default function App() {
-  // Navigation & Theme
-  const [activeTab, setActiveTab] = useState<PrimaryTab>('use');
-  const [showHome, setShowHome] = useState<boolean>(true);
+  // Strictly 3 primary sections: HOME | USE | MANAGE
+  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+  const [useSubView, setUseSubView] = useState<'chat' | 'tools'>('chat');
+  const [selectedActionId, setSelectedActionId] = useState<ActionId | null>(null);
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -141,6 +144,21 @@ export default function App() {
     initApp();
   }, [refreshAiStatus]);
 
+  const autoSpeakReply = useCallback(
+    (text: string) => {
+      if (!user?.settings?.autoSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/```[\s\S]*?```/g, 'Code omitted.').replace(/[#*`_]/g, '');
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.rate = user?.settings?.voiceSpeed ?? 1.0;
+      utterance.pitch = 1.05;
+      window.speechSynthesis.speak(utterance);
+    },
+    [user?.settings?.autoSpeak, user?.settings?.voiceSpeed]
+  );
+
   // Stop Streaming
   const handleStopGeneration = useCallback(() => {
     if (abortControllerRef.current) {
@@ -169,7 +187,7 @@ export default function App() {
     setStreamError('');
     setEmptyViewKind('new-chat');
     setActiveTab('use');
-    setShowHome(false);
+    setUseSubView('chat');
     try {
       const newConv = await api.createConversation({
         title: 'New Conversation',
@@ -210,7 +228,7 @@ export default function App() {
     setStreamError('');
     setEmptyViewKind('empty');
     setActiveTab('use');
-    setShowHome(false);
+    setUseSubView('chat');
     setActiveConversationId(id);
     try {
       const data = await api.getConversation(id);
@@ -355,6 +373,7 @@ export default function App() {
         setAiStatus({ online: true, statusText: 'ELYA is online 💜' });
 
         if (accumulatedText.trim()) {
+          autoSpeakReply(accumulatedText);
           try {
             const assistantMsg = await api.saveMessage({
               conversationId: convId,
@@ -391,7 +410,7 @@ export default function App() {
   const handleSendMessage = async (userPrompt: string) => {
     if (isStreaming) return;
     setActiveTab('use');
-    setShowHome(false);
+    setUseSubView('chat');
 
     let convId = activeConversationId;
     let currentConv = conversations.find(c => c.id === convId);
@@ -425,6 +444,51 @@ export default function App() {
       await streamAssistantReply(convId, updatedMessages);
     } catch (err: any) {
       setStreamError(err?.message || 'Unable to send message right now.');
+    }
+  };
+
+  // Start fresh conversation straight from HOME quick input
+  const handleSendFromHome = async (prompt: string) => {
+    if (isStreaming) handleStopGeneration();
+    setStreamError('');
+    setActiveTab('use');
+    setUseSubView('chat');
+
+    try {
+      const fresh = await api.createConversation({
+        title: prompt.slice(0, 35) || 'New Conversation',
+        mode: 'chat',
+      });
+      setConversations(prev => [fresh, ...prev]);
+      setActiveConversationId(fresh.id);
+      const userMsg = await api.saveMessage({
+        conversationId: fresh.id,
+        role: 'user',
+        content: prompt || `[Attached Document: ${attachedDocument?.name}]`,
+      });
+      setMessages([userMsg]);
+      await streamAssistantReply(fresh.id, [userMsg]);
+    } catch (err: any) {
+      setStreamError(err?.message || 'Unable to start conversation.');
+    }
+  };
+
+  // Inline Edit & Resend User Message
+  const handleEditAndResend = async (messageId: string, updatedContent: string) => {
+    if (isStreaming || !activeConversationId || !updatedContent.trim()) return;
+    const msgIdx = messages.findIndex(m => m.id === messageId);
+    if (msgIdx === -1) return;
+
+    try {
+      const updatedMsg = await api.updateMessage(messageId, updatedContent.trim());
+      const truncated = messages.slice(0, msgIdx + 1).map((m, idx) =>
+        idx === msgIdx ? updatedMsg : m
+      );
+      setMessages(truncated);
+      await api.truncateMessagesAfter(activeConversationId, messageId).catch(() => {});
+      await streamAssistantReply(activeConversationId, truncated);
+    } catch (err: any) {
+      setStreamError(err?.message || 'Unable to update and resend message.');
     }
   };
 
@@ -475,7 +539,7 @@ export default function App() {
       setActiveConversationId(conv.id);
       setMessages([uMsg, aMsg]);
       setActiveTab('use');
-      setShowHome(false);
+      setUseSubView('chat');
     } catch (err: any) {
       setStreamError(err?.message || 'Unable to open in chat.');
     }
@@ -527,7 +591,7 @@ export default function App() {
       ? 'crying'
       : isIdle
         ? 'sleepy'
-        : showHome
+        : activeTab === 'home'
           ? 'waving'
           : messages.length === 0 && emptyViewKind === 'new-chat'
             ? 'excited'
@@ -537,10 +601,10 @@ export default function App() {
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-ink font-sans">
       <Navbar
         activeTab={activeTab}
-        onSelectTab={(tab, goHome) => {
+        onSelectTab={tab => {
           setActiveTab(tab);
-          if (tab === 'use' && typeof goHome === 'boolean') {
-            setShowHome(goHome);
+          if (tab === 'use') {
+            setUseSubView('chat');
           }
         }}
         theme={theme}
@@ -549,24 +613,50 @@ export default function App() {
         mascotExpression={mascotExpression}
       />
 
+      {activeTab === 'home' && (
+        <HomeView
+          conversations={conversations}
+          isIdle={isIdle}
+          attachedDocument={attachedDocument}
+          onRemoveAttachedDocument={() => setAttachedDocument(null)}
+          onOpenDocuments={() => setIsDocumentsModalOpen(true)}
+          onOpenVoice={() => setIsVoiceModalOpen(true)}
+          onSendFromHome={handleSendFromHome}
+          onOpenConversation={handleSelectConversation}
+          onOpenAction={actionId => {
+            setSelectedActionId(actionId);
+            setUseSubView('tools');
+            setActiveTab('use');
+          }}
+          onOpenUse={() => {
+            setUseSubView('chat');
+            setActiveTab('use');
+          }}
+        />
+      )}
+
       {activeTab === 'use' && (
         <ChatArea
           conversation={activeConv}
+          conversations={conversations}
           messages={messages}
-          showHome={showHome}
+          useSubView={useSubView}
+          selectedActionId={selectedActionId}
+          onChangeUseSubView={(view, actionId) => {
+            setUseSubView(view);
+            if (actionId !== undefined) setSelectedActionId(actionId);
+          }}
           emptyViewKind={emptyViewKind}
           isIdle={isIdle}
           isStreaming={isStreaming}
           streamingContent={streamingContent}
           streamError={streamError}
           onClearError={() => setStreamError('')}
-          onEnterChat={() => setShowHome(false)}
-          onBackHome={() => setShowHome(true)}
-          onGoActions={() => setActiveTab('actions')}
-          onGoManage={() => setActiveTab('manage')}
           onNewChat={handleNewChat}
+          onSelectConversation={handleSelectConversation}
           onClearConversation={handleClearCurrentConversation}
           onSendMessage={handleSendMessage}
+          onEditAndResend={handleEditAndResend}
           onStopGeneration={handleStopGeneration}
           onRegenerate={handleRegenerate}
           onFeedback={handleFeedback}
@@ -574,14 +664,10 @@ export default function App() {
           onOpenVoice={() => setIsVoiceModalOpen(true)}
           attachedDocument={attachedDocument}
           onRemoveAttachedDocument={() => setAttachedDocument(null)}
-        />
-      )}
-
-      {activeTab === 'actions' && (
-        <ActionsView
           documents={documents}
           onDocumentUploaded={doc => setDocuments(prev => [doc, ...prev])}
-          onContinueInChat={handleContinueActionInChat}
+          onContinueActionInChat={handleContinueActionInChat}
+          voiceSpeed={user?.settings?.voiceSpeed ?? 1.0}
         />
       )}
 
@@ -601,9 +687,16 @@ export default function App() {
           onClearAllConversations={handleClearAllConversations}
           onExportConversation={handleExportConversation}
           onMemoryAdded={mem => setMemories(prev => [mem, ...prev])}
+          onMemoryUpdated={updated =>
+            setMemories(prev => prev.map(m => (m.id === updated.id ? updated : m)))
+          }
           onMemoryDeleted={id => {
             api.deleteMemory(id).catch(() => {});
             setMemories(prev => prev.filter(m => m.id !== id));
+          }}
+          onClearAllMemories={async () => {
+            await api.clearAllMemories().catch(() => {});
+            setMemories([]);
           }}
           onDocumentUploaded={doc => setDocuments(prev => [doc, ...prev])}
           onDocumentDeleted={id => {
@@ -614,7 +707,7 @@ export default function App() {
           onUseDocumentInChat={doc => {
             setAttachedDocument(doc);
             setActiveTab('use');
-            setShowHome(false);
+            setUseSubView('chat');
           }}
           onUpdateProfile={handleUpdateProfile}
           onOpenAuth={() => setIsAuthModalOpen(true)}
@@ -628,6 +721,7 @@ export default function App() {
         isOpen={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
         onSendVoiceQuery={handleSendVoiceQuery}
+        defaultSpeechRate={user?.settings?.voiceSpeed ?? 1.0}
       />
 
       <DocumentModal

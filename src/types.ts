@@ -1,17 +1,33 @@
-export type PrimaryTab = 'use' | 'actions' | 'manage';
+export type PrimaryTab = 'home' | 'use' | 'manage';
 
 export type ActionId =
-  | 'summarize'
-  | 'explain'
-  | 'translate'
   | 'write'
   | 'grammar'
+  | 'rewrite'
+  | 'email'
+  | 'captions'
+  | 'explain'
+  | 'summarize'
+  | 'translate'
+  | 'study_notes'
   | 'ideas'
-  | 'document';
+  | 'document'
+  | 'extract'
+  | 'organize';
 
 export type AssistantMode = 'chat' | ActionId;
 
 export type ThemeMode = 'light' | 'dark';
+
+export type ResponseStyle = 'balanced' | 'concise' | 'detailed';
+
+export interface UserSettings {
+  language?: string;
+  responseStyle?: ResponseStyle;
+  voiceSpeed?: number;
+  autoSpeak?: boolean;
+  useMemory?: boolean;
+}
 
 export interface User {
   id: string;
@@ -20,6 +36,7 @@ export interface User {
   avatar?: string;
   createdAt: string;
   customInstructions?: string;
+  settings?: UserSettings;
 }
 
 export interface MessageMetadata {
