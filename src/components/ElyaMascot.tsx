@@ -32,42 +32,42 @@ const EXPRESSION_META: Record<
   happy: {
     src: '/assets/mascot/happy.png',
     alt: 'ELYA AI elf mascot smiling happily',
-    glow: 'from-[#8B5CF6]/45 via-[#3B82F6]/35 to-[#22D3EE]/35',
+    glow: 'from-[#08C7D6]/45 via-[#0696C8]/35 to-[#02023E]/45',
   },
   excited: {
     src: '/assets/mascot/excited.png',
     alt: 'ELYA AI elf mascot looking excited with sparkling eyes',
-    glow: 'from-[#D946EF]/45 via-[#8B5CF6]/40 to-[#22D3EE]/35',
+    glow: 'from-[#0696C8]/45 via-[#08C7D6]/40 to-[#08C7D6]/35',
   },
   sleepy: {
     src: '/assets/mascot/sleepy.png',
     alt: 'ELYA AI elf mascot yawning sleepily during idle state',
-    glow: 'from-[#3B82F6]/35 via-[#8B5CF6]/30 to-[#22D3EE]/25',
+    glow: 'from-[#0696C8]/35 via-[#08C7D6]/30 to-[#08C7D6]/25',
   },
   surprised: {
     src: '/assets/mascot/surprised.png',
     alt: 'ELYA AI elf mascot looking pleasantly surprised',
-    glow: 'from-[#22D3EE]/45 via-[#8B5CF6]/35 to-[#D946EF]/35',
+    glow: 'from-[#08C7D6]/45 via-[#08C7D6]/35 to-[#0696C8]/35',
   },
   thinking: {
     src: '/assets/mascot/thinking.png',
     alt: 'ELYA AI elf mascot thinking deeply while processing your request',
-    glow: 'from-[#8B5CF6]/45 via-[#22D3EE]/35 to-[#3B82F6]/35',
+    glow: 'from-[#08C7D6]/45 via-[#08C7D6]/35 to-[#0696C8]/35',
   },
   crying: {
     src: '/assets/mascot/crying.png',
     alt: 'ELYA AI elf mascot looking sympathetic after an error',
-    glow: 'from-[#D946EF]/40 via-[#8B5CF6]/30 to-[#3B82F6]/30',
+    glow: 'from-[#08C7D6]/40 via-[#0696C8]/30 to-[#02023E]/40',
   },
   laughing: {
     src: '/assets/mascot/laughing.png',
     alt: 'ELYA AI elf mascot laughing cheerfully',
-    glow: 'from-[#D946EF]/45 via-[#8B5CF6]/40 to-[#22D3EE]/35',
+    glow: 'from-[#0696C8]/45 via-[#08C7D6]/40 to-[#08C7D6]/35',
   },
   waving: {
     src: '/assets/mascot/waving.png',
     alt: 'ELYA AI elf mascot waving warmly to welcome you',
-    glow: 'from-[#22D3EE]/45 via-[#8B5CF6]/35 to-[#D946EF]/35',
+    glow: 'from-[#08C7D6]/45 via-[#08C7D6]/35 to-[#0696C8]/35',
   },
 };
 
@@ -211,11 +211,11 @@ export const ElyaMascot: React.FC<ElyaMascotProps> = ({
       {/* Badge frame mode for compact navbar/avatar slots */}
       {variant === 'badge' ? (
         <motion.div
-          className="relative w-full h-full rounded-full p-[1.5px] bg-gradient-to-tr from-[#22D3EE] via-[#8B5CF6] to-[#D946EF] shadow-[0_0_14px_rgba(139,92,246,0.45)] overflow-hidden"
+          className="relative w-full h-full rounded-full p-[1.5px] bg-gradient-to-tr from-[#08C7D6] via-[#0696C8] to-[#02023E] shadow-[0_0_14px_rgba(8,199,214,0.45)] overflow-hidden"
           animate={floatAnim}
           whileHover={shouldAnimate ? { scale: 1.07 } : undefined}
         >
-          <div className="w-full h-full rounded-full bg-[#0B1026] overflow-hidden flex items-center justify-center">
+          <div className="w-full h-full rounded-full bg-[#0A1233] overflow-hidden flex items-center justify-center">
             <AnimatePresence mode="wait">
               <motion.img
                 key={activeExpression}
@@ -260,14 +260,14 @@ export const ElyaMascot: React.FC<ElyaMascotProps> = ({
                 loading={priority ? 'eager' : 'lazy'}
                 decoding="async"
                 draggable={false}
-                className="w-full h-full object-contain drop-shadow-[0_14px_26px_rgba(34,211,238,0.28)]"
+                className="w-full h-full object-contain drop-shadow-[0_14px_26px_rgba(8,199,214,0.28)]"
               />
 
               {/* Subtle starlight eye-twinkle / blink pulse */}
               {canBlink && (
                 <motion.span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-[48%] left-[38%] right-[34%] h-[9%] rounded-full bg-gradient-to-b from-cyan-100/75 to-[#8B5CF6]/25 blur-[2px]"
+                  className="pointer-events-none absolute top-[48%] left-[38%] right-[34%] h-[9%] rounded-full bg-gradient-to-b from-cyan-100/75 to-[#08C7D6]/25 blur-[2px]"
                   animate={{ opacity: [0, 0, 0.7, 0, 0], scaleY: [0.2, 0.2, 1, 0.2, 0.2] }}
                   transition={{
                     duration: 4.5,
@@ -282,7 +282,7 @@ export const ElyaMascot: React.FC<ElyaMascotProps> = ({
               {shouldAnimate && activeExpression === 'sleepy' && px >= 80 && (
                 <motion.span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-[10%] right-[12%] text-[11px] font-bold text-[#22D3EE]"
+                  className="pointer-events-none absolute top-[10%] right-[12%] text-[11px] font-bold text-[#08C7D6]"
                   animate={{ y: [0, -8, -12], opacity: [0, 0.95, 0] }}
                   transition={{ duration: 2.8, repeat: Infinity, ease: 'easeOut' }}
                 >

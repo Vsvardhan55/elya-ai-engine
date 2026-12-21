@@ -256,7 +256,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       <div className="w-full py-7 px-6 flex flex-col items-center justify-center cosmic-space-bg relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.16),transparent_65%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(8,199,214,0.16),transparent_65%)]"
         />
 
         <div className="relative w-48 h-48 flex items-center justify-center">
@@ -265,13 +265,13 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
             <>
               <motion.span
                 aria-hidden="true"
-                className="absolute inset-2 rounded-full border-2 border-[#22D3EE]"
+                className="absolute inset-2 rounded-full border-2 border-[#08C7D6]"
                 animate={{ scale: [0.95, 1.26], opacity: [0.85, 0] }}
                 transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
               />
               <motion.span
                 aria-hidden="true"
-                className="absolute inset-5 rounded-full border-2 border-[#D946EF]"
+                className="absolute inset-5 rounded-full border-2 border-[#0696C8]"
                 animate={{ scale: [0.95, 1.2], opacity: [0.85, 0] }}
                 transition={{ duration: 1.4, delay: 0.45, repeat: Infinity, ease: 'easeOut' }}
               />
@@ -282,7 +282,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           {isSpeaking && !prefersReducedMotion && (
             <motion.span
               aria-hidden="true"
-              className="absolute inset-3 rounded-full bg-gradient-to-tr from-[#22D3EE]/45 via-[#8B5CF6]/40 to-[#D946EF]/45 blur-md"
+              className="absolute inset-3 rounded-full bg-gradient-to-tr from-[#08C7D6]/45 via-[#08C7D6]/40 to-[#0696C8]/45 blur-md"
               animate={{ scale: [0.92, 1.12, 0.96, 1.08, 0.92], opacity: [0.6, 0.95, 0.7, 0.9, 0.6] }}
               transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
             />
@@ -292,7 +292,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           {isProcessing && (
             <span
               aria-hidden="true"
-              className="cosmic-holo-spin absolute inset-5 rounded-full border-2 border-dashed border-[#22D3EE]"
+              className="cosmic-holo-spin absolute inset-5 rounded-full border-2 border-dashed border-[#08C7D6]"
             />
           )}
 
@@ -300,7 +300,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
             type="button"
             onClick={() => (isListening ? stopVoice() : startMicrophone())}
             title={isListening ? 'Stop listening' : 'Tap to speak'}
-            className="relative z-10 rounded-full p-3 bg-[#17142D]/90 border border-[rgba(139,92,246,0.45)] shadow-[0_0_32px_rgba(34,211,238,0.28)] hover:scale-105 transition-transform cursor-pointer"
+            className="relative z-10 rounded-full p-3 bg-[#101B3D]/90 border border-[rgba(8,199,214,0.45)] shadow-[0_0_32px_rgba(8,199,214,0.28)] hover:scale-105 transition-transform cursor-pointer"
           >
             <ElyaMascot
               expression={voiceExpression}
@@ -319,7 +319,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           {SOUND_WAVE_BARS.map((heightFactor, idx) => (
             <motion.span
               key={idx}
-              className="w-1.5 rounded-full bg-gradient-to-t from-[#8B5CF6] via-[#3B82F6] to-[#22D3EE]"
+              className="w-1.5 rounded-full bg-gradient-to-t from-[#02023E] via-[#0696C8] to-[#08C7D6]"
               animate={
                 waveActive && !prefersReducedMotion
                   ? {
@@ -343,7 +343,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         </div>
 
         <div className="mt-2 text-center space-y-1 max-w-md relative z-10">
-          <p className="text-sm font-extrabold text-[#F8FAFC]">
+          <p className="text-sm font-extrabold text-[#FFFFFF]">
             {isProcessing
               ? 'ELYA is thinking...'
               : isSpeaking
@@ -354,8 +354,8 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           </p>
 
           {micPermissionMsg && (
-            <p className="text-xs text-[#A5B4CC] flex items-center justify-center gap-1.5 pt-1">
-              <ShieldAlert className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
+            <p className="text-xs text-[#B8C6D9] flex items-center justify-center gap-1.5 pt-1">
+              <ShieldAlert className="w-3.5 h-3.5 text-[#08C7D6] shrink-0" />
               <span>{micPermissionMsg}</span>
             </p>
           )}
@@ -363,24 +363,24 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       </div>
 
       {/* Transcript & Text Fallback */}
-      <div className="w-full px-6 py-4 bg-[#0B1026]/90 border-t border-[rgba(139,92,246,0.24)] space-y-3">
+      <div className="w-full px-6 py-4 bg-[#0A1233]/90 border-t border-[rgba(8,199,214,0.24)] space-y-3">
         {(transcript || assistantReply) ? (
           <div className="max-h-36 overflow-y-auto space-y-2 text-xs">
             {transcript && (
-              <div className="p-2.5 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC]">
-                <span className="font-extrabold text-[#22D3EE] mr-1.5">You:</span>
+              <div className="p-2.5 rounded-xl bg-[#101B3D] border border-[rgba(8,199,214,0.28)] text-[#FFFFFF]">
+                <span className="font-extrabold text-[#08C7D6] mr-1.5">You:</span>
                 <span>{transcript}</span>
               </div>
             )}
             {assistantReply && (
-              <div className="p-2.5 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC]">
-                <span className="font-extrabold text-[#D946EF] mr-1.5">ELYA:</span>
+              <div className="p-2.5 rounded-xl bg-[#101B3D] border border-[rgba(8,199,214,0.28)] text-[#FFFFFF]">
+                <span className="font-extrabold text-[#0696C8] mr-1.5">ELYA:</span>
                 <span>{assistantReply}</span>
               </div>
             )}
           </div>
         ) : (
-          <p className="text-center text-xs text-[#A5B4CC]">
+          <p className="text-center text-xs text-[#B8C6D9]">
             Speak into your microphone or type a message below as a text fallback.
           </p>
         )}
@@ -418,7 +418,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       </div>
 
       {/* Bottom Cosmic Audio Controls */}
-      <div className="w-full px-6 py-4 border-t border-[rgba(139,92,246,0.24)] bg-[#110F27] flex flex-wrap items-center justify-between gap-3">
+      <div className="w-full px-6 py-4 border-t border-[rgba(8,199,214,0.24)] bg-[#0A1233] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <CosmicButton
             type="button"
@@ -436,7 +436,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
               if ('speechSynthesis' in window) window.speechSynthesis.cancel();
               setIsSpeaking(false);
             }}
-            className="p-2 rounded-xl bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] text-[#A5B4CC] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-[#101B3D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.28)] text-[#B8C6D9] hover:text-[#FFFFFF] transition-colors cursor-pointer"
             title="Stop voice playback"
             aria-label="Stop voice playback"
           >
@@ -444,7 +444,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-[#A5B4CC]">
+        <div className="flex items-center gap-4 text-xs text-[#B8C6D9]">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold">Voice speed:</span>
             <CosmicSelect
@@ -464,9 +464,9 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
               type="checkbox"
               checked={autoListen}
               onChange={e => setAutoListen(e.target.checked)}
-              className="rounded border-[rgba(139,92,246,0.4)] accent-[#22D3EE]"
+              className="rounded border-[rgba(8,199,214,0.4)] accent-[#08C7D6]"
             />
-            <span className="font-semibold text-[#F8FAFC]">Keep listening</span>
+            <span className="font-semibold text-[#FFFFFF]">Keep listening</span>
           </label>
         </div>
       </div>

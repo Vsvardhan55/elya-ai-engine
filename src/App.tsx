@@ -6,27 +6,31 @@ import {
   DocumentItem,
   MemoryItem,
   Message,
-  PrimaryTab,
   ThemeMode,
   User,
+  WorkspaceView,
 } from './types';
 import { api, clearAuthToken } from './services/api';
-import {
-  CosmicBackground,
-  CosmicHeader,
-  CosmicSidebar,
-  ManageSection,
-} from './components/cosmic';
+import { CompanionCharacter } from './data/companions';
+import { AppShell } from './components/layout';
+import { LoadingBrand } from './components/branding';
+import { ErrorBoundary, ToastProvider } from './components/ui';
 import { HomeView } from './components/HomeView';
 import { ChatArea } from './components/ChatArea';
+import { ActionsPanel } from './components/ActionsPanel';
 import { ManageView } from './components/ManageView';
+import { CompanionsView } from './components/companions/CompanionsView';
+import { VoiceStudioView } from './components/voice/VoiceStudioView';
+import { ProjectsView } from './components/projects/ProjectsView';
+import { HelpSupportView } from './components/help/HelpSupportView';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { DocumentModal } from './components/DocumentModal';
 import { AuthModal } from './components/AuthModal';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './components/AuthPages';
-import { ElyaExpression } from './components/ElyaMascot';
 
 type AuthPageView = 'none' | 'login' | 'register' | 'forgot-password' | 'reset-password';
+
+const RECENT_TOOLS_KEY = 'elya_recent_tools';
 
 function getInitialAuthPage(): AuthPageView {
   if (typeof window === 'undefined') return 'none';
@@ -38,32 +42,44 @@ function getInitialAuthPage(): AuthPageView {
   return 'none';
 }
 
-export default function App() {
-  // Strictly 3 primary sections: HOME | USE | MANAGE (plus standalone Auth pages)
-  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+function loadRecentToolIds(): ActionId[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_TOOLS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function ElyaWorkspace() {
+  // Unified workspace navigation
+  const [activeView, setActiveView] = useState<WorkspaceView>('home');
   const [authPage, setAuthPage] = useState<AuthPageView>(getInitialAuthPage);
-  const [useSubView, setUseSubView] = useState<'chat' | 'tools'>('chat');
-  const [manageSection, setManageSection] = useState<ManageSection>('history');
   const [selectedActionId, setSelectedActionId] = useState<ActionId | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [recentToolIds, setRecentToolIds] = useState<ActionId[]>(loadRecentToolIds);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'light';
+    if (typeof window === 'undefined') return 'dark';
     try {
-      return window.localStorage.getItem('elya_theme') === 'dark' ? 'dark' : 'light';
+      return window.localStorage.getItem('elya_theme') === 'light' ? 'light' : 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 
   // Cloud AI Status
   const [aiStatus, setAiStatus] = useState<AiStatus>({
     online: true,
-    statusText: 'ELYA is online 💜',
+    statusText: 'Cloud AI is ready.',
   });
 
   // User & Workspace Data
+  const [isBootstrapping, setIsBootstrapping] = useState<boolean>(true);
   const [user, setUser] = useState<User | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -102,6 +118,18 @@ export default function App() {
 
   const handleToggleTheme = useCallback((nextTheme?: ThemeMode) => {
     setTheme(prev => (nextTheme ? nextTheme : prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const handleToolUsed = useCallback((actionId: ActionId) => {
+    setRecentToolIds(prev => {
+      const next = [actionId, ...prev.filter(id => id !== actionId)].slice(0, 6);
+      try {
+        window.localStorage.setItem(RECENT_TOOLS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
   }, []);
 
   const navigateAuthPage = useCallback((nextPage: AuthPageView) => {
@@ -167,28 +195,39 @@ export default function App() {
 
   // Initial Load: Status, User, Conversations, Memories, Documents
   useEffect(() => {
+    let active = true;
     async function initApp() {
-      refreshAiStatus(false).catch(() => {});
+      try {
+        refreshAiStatus(false).catch(() => {});
 
-      const currentUser = await api.getCurrentUser().catch(() => null);
-      if (currentUser) setUser(currentUser);
+        const currentUser = await api.getCurrentUser().catch(() => null);
+        if (active && currentUser) setUser(currentUser);
 
-      const convList = await api.getConversations().catch(() => []);
-      setConversations(convList);
-      if (convList.length > 0) {
-        setActiveConversationId(convList[0].id);
-        const fullConv = await api.getConversation(convList[0].id).catch(() => null);
-        if (fullConv) setMessages(fullConv.messages);
+        const convList = await api.getConversations().catch(() => []);
+        if (active) setConversations(convList);
+        if (active && convList.length > 0) {
+          setActiveConversationId(convList[0].id);
+          const fullConv = await api.getConversation(convList[0].id).catch(() => null);
+          if (active && fullConv) setMessages(fullConv.messages);
+        }
+
+        const [mems, docs] = await Promise.all([
+          api.getMemories().catch(() => []),
+          api.getDocuments().catch(() => []),
+        ]);
+        if (active) {
+          setMemories(mems);
+          setDocuments(docs);
+        }
+      } finally {
+        if (active) setIsBootstrapping(false);
       }
-
-      const mems = await api.getMemories().catch(() => []);
-      setMemories(mems);
-
-      const docs = await api.getDocuments().catch(() => []);
-      setDocuments(docs);
     }
 
     initApp();
+    return () => {
+      active = false;
+    };
   }, [refreshAiStatus]);
 
   const autoSpeakReply = useCallback(
@@ -233,8 +272,7 @@ export default function App() {
     if (isStreaming) handleStopGeneration();
     setStreamError('');
     setEmptyViewKind('new-chat');
-    setActiveTab('use');
-    setUseSubView('chat');
+    setActiveView('chat');
     try {
       const newConv = await api.createConversation({
         title: 'New Conversation',
@@ -274,8 +312,7 @@ export default function App() {
     if (isStreaming) handleStopGeneration();
     setStreamError('');
     setEmptyViewKind('empty');
-    setActiveTab('use');
-    setUseSubView('chat');
+    setActiveView('chat');
     setActiveConversationId(id);
     try {
       const data = await api.getConversation(id);
@@ -417,7 +454,7 @@ export default function App() {
       async () => {
         setIsStreaming(false);
         abortControllerRef.current = null;
-        setAiStatus({ online: true, statusText: 'ELYA is online 💜' });
+        setAiStatus({ online: true, statusText: 'Cloud AI is ready.' });
 
         if (accumulatedText.trim()) {
           autoSpeakReply(accumulatedText);
@@ -447,7 +484,7 @@ export default function App() {
       error => {
         setIsStreaming(false);
         abortControllerRef.current = null;
-        setStreamError(error.message || 'ELYA is taking a little break. Please try again soon. 💜');
+        setStreamError(error.message || 'ELYA is temporarily unavailable. Please try again soon.');
         refreshAiStatus(false).catch(() => {});
       },
       controller.signal
@@ -456,8 +493,7 @@ export default function App() {
 
   const handleSendMessage = async (userPrompt: string) => {
     if (isStreaming) return;
-    setActiveTab('use');
-    setUseSubView('chat');
+    setActiveView('chat');
 
     let convId = activeConversationId;
     let currentConv = conversations.find(c => c.id === convId);
@@ -498,8 +534,7 @@ export default function App() {
   const handleSendFromHome = async (prompt: string) => {
     if (isStreaming) handleStopGeneration();
     setStreamError('');
-    setActiveTab('use');
-    setUseSubView('chat');
+    setActiveView('chat');
 
     try {
       const fresh = await api.createConversation({
@@ -585,8 +620,7 @@ export default function App() {
       setConversations(prev => [conv, ...prev]);
       setActiveConversationId(conv.id);
       setMessages([uMsg, aMsg]);
-      setActiveTab('use');
-      setUseSubView('chat');
+      setActiveView('chat');
     } catch (err: any) {
       setStreamError(err?.message || 'Unable to open in chat.');
     }
@@ -607,7 +641,7 @@ export default function App() {
           resolve(replyAccumulator || 'Done!');
         },
         err => {
-          resolve(err.message || 'ELYA is taking a little break. Please try again soon. 💜');
+          resolve(err.message || 'ELYA is temporarily unavailable. Please try again soon.');
         }
       );
     });
@@ -618,13 +652,34 @@ export default function App() {
     setUser(updated);
   };
 
+  const handleSelectCompanion = async (companion: CompanionCharacter) => {
+    if (!user) {
+      throw new Error('Sign in with your Access ID to save your companion preference.');
+    }
+    await handleUpdateProfile({
+      companionId: companion.id,
+      companionName: companion.name,
+      avatar: companion.image,
+    });
+  };
+
+  const handleSaveSpeechRate = (rate: number) => {
+    if (!user) return;
+    handleUpdateProfile({
+      settings: {
+        ...user.settings,
+        voiceSpeed: rate,
+      },
+    }).catch(() => {});
+  };
+
   const handleAuthSuccess = useCallback(
     async (loggedUser: User) => {
       setUser(loggedUser);
       setAttachedDocument(null);
       navigateAuthPage('none');
       setIsAuthModalOpen(false);
-      setActiveTab('home');
+      setActiveView('home');
       const convList = await api.getConversations().catch(() => []);
       setConversations(convList);
       if (convList.length > 0) {
@@ -655,17 +710,22 @@ export default function App() {
   };
 
   const activeConv = conversations.find(c => c.id === activeConversationId) || null;
-  const mascotExpression: ElyaExpression = isStreaming
-    ? 'thinking'
-    : streamError
-      ? 'crying'
-      : isIdle
-        ? 'sleepy'
-        : activeTab === 'home'
-          ? 'waving'
-          : messages.length === 0 && emptyViewKind === 'new-chat'
-            ? 'excited'
-            : 'happy';
+  const isManageView =
+    activeView === 'history' ||
+    activeView === 'documents' ||
+    activeView === 'profile' ||
+    activeView === 'settings';
+
+  const handleManageSectionChange = (section: string) => {
+    if (section === 'history') setActiveView('history');
+    else if (section === 'documents') setActiveView('documents');
+    else if (section === 'profile') setActiveView('profile');
+    else if (section === 'memory' || section === 'settings') setActiveView('settings');
+  };
+
+  if (isBootstrapping) {
+    return <LoadingBrand label="Loading your ELYA AI workspace..." />;
+  }
 
   if (authPage === 'login') {
     return (
@@ -706,80 +766,51 @@ export default function App() {
   }
 
   return (
-    <div className="relative flex flex-col h-screen w-screen overflow-hidden cosmic-space-bg text-[#F8FAFC] font-sans">
-      <CosmicBackground variant="workspace" />
-
-      <CosmicHeader
-        activeTab={activeTab}
-        onSelectTab={tab => {
-          setActiveTab(tab);
-          if (tab === 'use') {
-            setUseSubView('chat');
-          }
+    <>
+      <AppShell
+        sidebar={{
+          activeView,
+          user,
+          collapsed: sidebarCollapsed,
+          mobileOpen: mobileSidebarOpen,
+          onToggleCollapse: () => setSidebarCollapsed(prev => !prev),
+          onCloseMobile: () => setMobileSidebarOpen(false),
+          onNavigate: view => {
+            if (view === 'tools') setSelectedActionId(null);
+            setActiveView(view);
+          },
+          onNewChat: handleNewChat,
         }}
-        onSelectTools={actionId => {
-          if (actionId !== undefined) setSelectedActionId(actionId);
-          setUseSubView('tools');
-          setActiveTab('use');
+        header={{
+          activeView,
+          conversations,
+          memories,
+          documents,
+          theme,
+          aiStatus,
+          user,
+          onToggleTheme: () => handleToggleTheme(),
+          onCheckAiStatus: () => refreshAiStatus(true),
+          onNavigate: view => setActiveView(view),
+          onSelectConversation: handleSelectConversation,
+          onSelectTool: actionId => {
+            setSelectedActionId(actionId);
+            setActiveView('tools');
+          },
+          onOpenVoiceModal: () => setIsVoiceModalOpen(true),
+          onOpenLogin: () => navigateAuthPage('login'),
+          onOpenRegister: () => navigateAuthPage('register'),
+          onLogout: handleLogout,
+          onOpenMobileMenu: () => setMobileSidebarOpen(true),
         }}
-        onSelectManageSection={section => {
-          setManageSection(section);
-          setActiveTab('manage');
-        }}
-        onSelectConversation={handleSelectConversation}
-        conversations={conversations}
-        memories={memories}
-        documents={documents}
-        theme={theme}
-        onToggleTheme={() => handleToggleTheme()}
-        aiStatus={aiStatus}
-        onCheckAiStatus={() => refreshAiStatus(true)}
-        mascotExpression={mascotExpression}
-        user={user}
-        onOpenLogin={() => navigateAuthPage('login')}
-        onOpenRegister={() => navigateAuthPage('register')}
-        onLogout={handleLogout}
-        onOpenVoice={() => setIsVoiceModalOpen(true)}
-        onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-      />
-
-      <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
-        <CosmicSidebar
-          activeTab={activeTab}
-          useSubView={useSubView}
-          manageSection={manageSection}
-          conversations={conversations}
-          activeConversationId={activeConversationId}
-          user={user}
-          collapsed={sidebarCollapsed}
-          mobileOpen={mobileSidebarOpen}
-          onToggleCollapse={() => setSidebarCollapsed(prev => !prev)}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-          onSelectHome={() => setActiveTab('home')}
-          onSelectChat={() => {
-            setUseSubView('chat');
-            setActiveTab('use');
-          }}
-          onSelectTools={() => {
-            setUseSubView('tools');
-            setActiveTab('use');
-          }}
-          onSelectManage={section => {
-            setManageSection(section);
-            setActiveTab('manage');
-          }}
-          onNewChat={handleNewChat}
-          onSelectConversation={handleSelectConversation}
-          onOpenVoice={() => setIsVoiceModalOpen(true)}
-        />
-
-        {activeTab === 'home' && (
+      >
+        {activeView === 'home' && (
           <HomeView
             user={user}
             conversations={conversations}
             memories={memories}
             documents={documents}
-            isIdle={isIdle}
+            recentToolIds={recentToolIds}
             attachedDocument={attachedDocument}
             onRemoveAttachedDocument={() => setAttachedDocument(null)}
             onOpenDocuments={() => setIsDocumentsModalOpen(true)}
@@ -788,31 +819,23 @@ export default function App() {
             onOpenConversation={handleSelectConversation}
             onOpenAction={actionId => {
               setSelectedActionId(actionId);
-              setUseSubView('tools');
-              setActiveTab('use');
+              setActiveView('tools');
             }}
-            onOpenUse={() => {
-              setUseSubView('chat');
-              setActiveTab('use');
-            }}
-            onOpenManageSection={section => {
-              setManageSection(section);
-              setActiveTab('manage');
-            }}
+            onNavigate={setActiveView}
           />
         )}
 
-        {activeTab === 'use' && (
+        {activeView === 'chat' && (
           <ChatArea
             user={user}
             conversation={activeConv}
             conversations={conversations}
             messages={messages}
-            useSubView={useSubView}
+            useSubView="chat"
             selectedActionId={selectedActionId}
             onChangeUseSubView={(view, actionId) => {
-              setUseSubView(view);
               if (actionId !== undefined) setSelectedActionId(actionId);
+              setActiveView(view === 'tools' ? 'tools' : 'chat');
             }}
             emptyViewKind={emptyViewKind}
             isIdle={isIdle}
@@ -831,6 +854,8 @@ export default function App() {
             onFeedback={handleFeedback}
             onOpenDocuments={() => setIsDocumentsModalOpen(true)}
             onOpenVoice={() => setIsVoiceModalOpen(true)}
+            onOpenCompanions={() => setActiveView('companions')}
+            onToolUsed={handleToolUsed}
             attachedDocument={attachedDocument}
             onRemoveAttachedDocument={() => setAttachedDocument(null)}
             documents={documents}
@@ -840,7 +865,50 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'manage' && (
+        {activeView === 'tools' && (
+          <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+            <ActionsPanel
+              initialActionId={selectedActionId}
+              documents={documents}
+              onDocumentUploaded={doc => setDocuments(prev => [doc, ...prev])}
+              onContinueInChat={handleContinueActionInChat}
+              onToolUsed={handleToolUsed}
+            />
+          </main>
+        )}
+
+        {activeView === 'companions' && (
+          <CompanionsView
+            user={user}
+            onSelectCompanion={handleSelectCompanion}
+            onStartChatWithCompanion={async companion => {
+              if (user) {
+                await handleSelectCompanion(companion).catch(() => {});
+              }
+              handleNewChat();
+            }}
+          />
+        )}
+
+        {activeView === 'voice' && (
+          <VoiceStudioView
+            onSendVoiceQuery={handleSendVoiceQuery}
+            defaultSpeechRate={user?.settings?.voiceSpeed ?? 1.0}
+            onSaveSpeechRate={handleSaveSpeechRate}
+          />
+        )}
+
+        {activeView === 'projects' && (
+          <ProjectsView
+            conversations={conversations}
+            documents={documents}
+            onOpenConversation={handleSelectConversation}
+            onOpenDocuments={() => setActiveView('documents')}
+            onNewChat={handleNewChat}
+          />
+        )}
+
+        {isManageView && (
           <ManageView
             user={user}
             conversations={conversations}
@@ -849,8 +917,16 @@ export default function App() {
             documents={documents}
             theme={theme}
             aiStatus={aiStatus}
-            activeSection={manageSection}
-            onSectionChange={setManageSection}
+            activeSection={
+              activeView === 'profile'
+                ? 'profile'
+                : activeView === 'settings'
+                  ? 'settings'
+                  : activeView === 'documents'
+                    ? 'documents'
+                    : 'history'
+            }
+            onSectionChange={handleManageSectionChange}
             onSelectConversation={handleSelectConversation}
             onNewChat={handleNewChat}
             onDeleteConversation={handleDeleteConversation}
@@ -877,18 +953,25 @@ export default function App() {
             }}
             onUseDocumentInChat={doc => {
               setAttachedDocument(doc);
-              setActiveTab('use');
-              setUseSubView('chat');
+              setActiveView('chat');
             }}
             onUpdateProfile={handleUpdateProfile}
             onOpenAuth={() => navigateAuthPage('login')}
             onOpenRegister={() => navigateAuthPage('register')}
+            onOpenCompanions={() => setActiveView('companions')}
             onLogout={handleLogout}
             onToggleTheme={handleToggleTheme}
             onCheckAiStatus={() => refreshAiStatus(true)}
           />
         )}
-      </div>
+
+        {activeView === 'help' && (
+          <HelpSupportView
+            aiStatus={aiStatus}
+            onCheckAiStatus={() => refreshAiStatus(true)}
+          />
+        )}
+      </AppShell>
 
       <VoiceAssistantModal
         isOpen={isVoiceModalOpen}
@@ -916,6 +999,16 @@ export default function App() {
         onClose={() => setIsAuthModalOpen(false)}
         onAuthSuccess={handleAuthSuccess}
       />
-    </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ToastProvider>
+        <ElyaWorkspace />
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }

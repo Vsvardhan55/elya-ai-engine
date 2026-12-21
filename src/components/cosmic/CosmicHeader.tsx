@@ -25,8 +25,9 @@ import {
   ThemeMode,
   User,
 } from '../../types';
-import { ElyaMascot, ElyaExpression } from '../ElyaMascot';
+import type { ElyaExpression } from '../ElyaMascot';
 import { resolveUserCompanion } from '../../data/companions';
+import { BrandLogo } from '../BrandLogo';
 import { CosmicDropdown, CosmicBadge } from './CosmicPrimitives';
 import { ManageSection } from './CosmicSidebar';
 
@@ -57,11 +58,27 @@ const TOOL_SHORTCUTS: Array<{ id: ActionId; title: string }> = [
   { id: 'grammar', title: 'Improve grammar' },
   { id: 'rewrite', title: 'Rewrite text' },
   { id: 'email', title: 'Generate emails' },
+  { id: 'captions', title: 'Generate captions' },
+  { id: 'story', title: 'Story & creative writer' },
+  { id: 'tone_shift', title: 'Tone shifter' },
   { id: 'explain', title: 'Explain anything' },
   { id: 'summarize', title: 'Summarize text' },
   { id: 'translate', title: 'Translate languages' },
+  { id: 'study_notes', title: 'Create study notes' },
+  { id: 'quiz', title: 'Quiz & flashcards' },
+  { id: 'eli5', title: 'Explain like I’m 10' },
   { id: 'ideas', title: 'Generate ideas' },
   { id: 'document', title: 'Analyze documents' },
+  { id: 'extract', title: 'Extract key information' },
+  { id: 'organize', title: 'Organize information' },
+  { id: 'meeting_notes', title: 'Meeting recap & actions' },
+  { id: 'pros_cons', title: 'Decision & pros/cons' },
+  { id: 'code_helper', title: 'Code generator' },
+  { id: 'debug_code', title: 'Debug & fix code' },
+  { id: 'explain_code', title: 'Explain code' },
+  { id: 'daily_planner', title: 'Day & study planner' },
+  { id: 'recipe_meal', title: 'Recipe & meal ideas' },
+  { id: 'workout_wellness', title: 'Fitness & wellness plan' },
 ];
 
 export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
@@ -77,7 +94,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
   onToggleTheme,
   aiStatus,
   onCheckAiStatus,
-  mascotExpression = 'happy',
+  mascotExpression: _mascotExpression = 'happy',
   user,
   onOpenLogin,
   onOpenRegister,
@@ -91,13 +108,6 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
   const [profileOpen, setProfileOpen] = useState(false);
 
   const activeCompanion = resolveUserCompanion(user);
-  const customBrandAvatar =
-    user &&
-    mascotExpression !== 'thinking' &&
-    mascotExpression !== 'crying' &&
-    mascotExpression !== 'sleepy'
-      ? user.avatar || activeCompanion.image
-      : undefined;
 
   const navItems: Array<{ id: PrimaryTab; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'HOME', icon: <Home className="w-3.5 h-3.5" /> },
@@ -120,35 +130,25 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
     (searchResults.chats.length > 0 || searchResults.tools.length > 0);
 
   return (
-    <header className="relative h-14 border-b border-[rgba(139,92,246,0.26)] bg-[#080A1E]/82 backdrop-blur-2xl shadow-[0_6px_30px_rgba(3,4,16,0.55),0_1px_18px_rgba(139,92,246,0.12)] px-3 sm:px-5 flex items-center justify-between gap-3 z-30 select-none shrink-0">
-      {/* Left: Mobile Drawer Trigger + Cosmic Brand */}
-      <div className="flex items-center gap-2 shrink-0">
+    <header className="relative h-14 border-b border-[rgba(8,199,214,0.20)] bg-[#050A24]/88 backdrop-blur-2xl shadow-[0_6px_30px_rgba(2,2,34,0.55),0_1px_18px_rgba(8,199,214,0.10)] px-3 sm:px-5 flex items-center justify-between gap-3 z-30 select-none shrink-0">
+      {/* Left: Mobile Drawer Trigger + Official ELYA AI Brand Logo */}
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="md:hidden p-2 rounded-xl bg-[#17142D]/85 hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC] cursor-pointer"
+          className="md:hidden p-2 rounded-xl bg-[#101B3D]/90 hover:bg-[#17264D] border border-[rgba(8,199,214,0.22)] text-[#FFFFFF] cursor-pointer"
         >
-          <Menu className="w-4 h-4 text-cyan-300" />
+          <Menu className="w-4 h-4 text-[#08C7D6]" />
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab('home')}
-          className="flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-xl py-1 pr-1"
+          aria-label="ELYA AI Home"
+          className="flex items-center cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08C7D6] rounded-xl py-1 pr-1"
         >
-          <ElyaMascot
-            expression={mascotExpression}
-            customSrc={customBrandAvatar}
-            customAlt={`${activeCompanion.name} companion`}
-            size={34}
-            variant="badge"
-            animated
-            priority
-          />
-          <span className="font-black text-base sm:text-lg tracking-tight cosmic-text-gradient whitespace-nowrap">
-            ELYA AI
-          </span>
+          <BrandLogo variant="horizontal-white" size={28} priority />
         </button>
       </div>
 
@@ -156,7 +156,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
       <div className="flex items-center gap-3 flex-1 justify-center max-w-2xl min-w-0">
         <nav
           aria-label="Primary sections"
-          className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#0D1026]/90 border border-[rgba(139,92,246,0.26)] shrink-0"
+          className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#0A1233]/90 border border-[rgba(8,199,214,0.26)] shrink-0"
         >
           {navItems.map(item => {
             const isActive = activeTab === item.id;
@@ -167,8 +167,8 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                 onClick={() => onSelectTab(item.id)}
                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wide transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#22D3EE] via-[#3B82F6] to-[#8B5CF6] text-[#070716] shadow-[0_0_16px_rgba(34,211,238,0.3)]'
-                    : 'text-[#A5B4CC] hover:text-[#F8FAFC] hover:bg-[#1B183B]'
+                    ? 'bg-gradient-to-r from-[#08C7D6] to-[#0696C8] text-[#02023E] shadow-[0_0_16px_rgba(8,199,214,0.3)]'
+                    : 'text-[#B8C6D9] hover:text-[#FFFFFF] hover:bg-[#17264D]'
                 }`}
               >
                 {item.icon}
@@ -180,7 +180,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
 
         {/* Live Cosmic Search Bar */}
         <div className="relative hidden sm:block flex-1 max-w-xs min-w-[160px]">
-          <Search className="w-3.5 h-3.5 text-[#718096] absolute left-3 top-2.5 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#7F93B0] absolute left-3 top-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
@@ -189,24 +189,24 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search chats or AI tools..."
             aria-label="Search chats or AI tools"
-            className="w-full bg-[#0D1026]/90 border border-[rgba(139,92,246,0.26)] focus:border-[#22D3EE] rounded-2xl pl-8 pr-7 py-1.5 text-xs text-[#F8FAFC] placeholder-[#718096] focus:outline-none transition-colors"
+            className="w-full bg-[#0A1233]/90 border border-[rgba(8,199,214,0.26)] focus:border-[#08C7D6] rounded-2xl pl-8 pr-7 py-1.5 text-xs text-[#FFFFFF] placeholder-[#7F93B0] focus:outline-none transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-2 text-[#718096] hover:text-[#F8FAFC] cursor-pointer"
+              className="absolute right-2.5 top-2 text-[#7F93B0] hover:text-[#FFFFFF] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
 
           {showSearchResults && (
-            <div className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#13102B]/96 backdrop-blur-2xl border border-[rgba(139,92,246,0.35)] shadow-2xl p-2 space-y-2 z-50">
+            <div className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#0A1233]/96 backdrop-blur-2xl border border-[rgba(8,199,214,0.35)] shadow-2xl p-2 space-y-2 z-50">
               {searchResults.chats.length > 0 && (
                 <div className="space-y-1">
-                  <p className="px-2 text-[10px] font-bold text-[#718096]">Conversations</p>
+                  <p className="px-2 text-[10px] font-bold text-[#7F93B0]">Conversations</p>
                   {searchResults.chats.map(c => (
                     <button
                       key={c.id}
@@ -215,7 +215,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                         onSelectConversation(c.id);
                         setSearchQuery('');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs text-[#F8FAFC] hover:bg-[#221D45] truncate cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs text-[#FFFFFF] hover:bg-[#17264D] truncate cursor-pointer"
                     >
                       {c.title}
                     </button>
@@ -225,7 +225,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
 
               {searchResults.tools.length > 0 && (
                 <div className="space-y-1">
-                  <p className="px-2 text-[10px] font-bold text-[#718096]">AI Tools</p>
+                  <p className="px-2 text-[10px] font-bold text-[#7F93B0]">AI Tools</p>
                   {searchResults.tools.map(t => (
                     <button
                       key={t.id}
@@ -234,7 +234,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                         onSelectTools(t.id);
                         setSearchQuery('');
                       }}
-                      className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-xl text-xs text-cyan-200 hover:bg-[#221D45] cursor-pointer"
+                      className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-xl text-xs text-cyan-200 hover:bg-[#17264D] cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3 text-cyan-400 shrink-0" />
                       <span className="truncate">{t.title}</span>
@@ -254,7 +254,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
           onClick={onOpenVoice}
           aria-label="Open Voice Assistant"
           title="Voice Assistant"
-          className="hidden sm:inline-flex p-2 rounded-xl bg-[#17142D]/85 hover:bg-[#231E46] border border-[rgba(217,70,239,0.3)] text-[#D946EF] hover:text-fuchsia-300 transition-colors cursor-pointer"
+          className="hidden sm:inline-flex p-2 rounded-xl bg-[#101B3D]/85 hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-[#0696C8] hover:text-sky-300 transition-colors cursor-pointer"
         >
           <Mic className="w-4 h-4" />
         </button>
@@ -270,7 +270,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
               onClick={() => setNotificationsOpen(prev => !prev)}
               aria-label="Workspace notifications and AI status"
               title="Notifications & Cloud AI Status"
-              className="relative p-2 rounded-xl bg-[#17142D]/85 hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] text-[#A5B4CC] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+              className="relative p-2 rounded-xl bg-[#101B3D]/85 hover:bg-[#17264D] border border-[rgba(8,199,214,0.28)] text-[#B8C6D9] hover:text-[#FFFFFF] transition-colors cursor-pointer"
             >
               <Bell className="w-4 h-4 text-cyan-300" />
             </button>
@@ -278,26 +278,26 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
         >
           <div className="space-y-3 p-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-[#F8FAFC]">Cosmic Workspace</span>
+              <span className="text-xs font-extrabold text-[#FFFFFF]">Cosmic Workspace</span>
               <CosmicBadge variant={aiStatus.online ? 'cyan' : 'danger'}>
                 {aiStatus.online ? 'Cloud Online' : 'Offline'}
               </CosmicBadge>
             </div>
-            <p className="text-xs text-[#A5B4CC] leading-relaxed">
+            <p className="text-xs text-[#B8C6D9] leading-relaxed">
               {aiStatus.statusText}
             </p>
             <div className="grid grid-cols-3 gap-1.5 text-center">
-              <div className="p-2 rounded-xl bg-[#0B1026] border border-[rgba(139,92,246,0.2)]">
-                <p className="text-xs font-black text-[#F8FAFC] tabular-nums">{conversations.length}</p>
-                <p className="text-[10px] text-[#A5B4CC]">Chats</p>
+              <div className="p-2 rounded-xl bg-[#0A1233] border border-[rgba(8,199,214,0.2)]">
+                <p className="text-xs font-black text-[#FFFFFF] tabular-nums">{conversations.length}</p>
+                <p className="text-[10px] text-[#B8C6D9]">Chats</p>
               </div>
-              <div className="p-2 rounded-xl bg-[#0B1026] border border-[rgba(139,92,246,0.2)]">
-                <p className="text-xs font-black text-[#F8FAFC] tabular-nums">{memories.length}</p>
-                <p className="text-[10px] text-[#A5B4CC]">Memories</p>
+              <div className="p-2 rounded-xl bg-[#0A1233] border border-[rgba(8,199,214,0.2)]">
+                <p className="text-xs font-black text-[#FFFFFF] tabular-nums">{memories.length}</p>
+                <p className="text-[10px] text-[#B8C6D9]">Memories</p>
               </div>
-              <div className="p-2 rounded-xl bg-[#0B1026] border border-[rgba(139,92,246,0.2)]">
-                <p className="text-xs font-black text-[#F8FAFC] tabular-nums">{documents.length}</p>
-                <p className="text-[10px] text-[#A5B4CC]">Files</p>
+              <div className="p-2 rounded-xl bg-[#0A1233] border border-[rgba(8,199,214,0.2)]">
+                <p className="text-xs font-black text-[#FFFFFF] tabular-nums">{documents.length}</p>
+                <p className="text-[10px] text-[#B8C6D9]">Files</p>
               </div>
             </div>
             <button
@@ -307,7 +307,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                 onSelectManageSection('settings');
                 setNotificationsOpen(false);
               }}
-              className="w-full py-2 rounded-xl bg-[#1E1A3E] hover:bg-[#2B2556] border border-[rgba(139,92,246,0.28)] text-xs font-bold text-cyan-300 cursor-pointer transition-colors"
+              className="w-full py-2 rounded-xl bg-[#17264D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.28)] text-xs font-bold text-cyan-300 cursor-pointer transition-colors"
             >
               Open Cloud AI Settings
             </button>
@@ -320,12 +320,12 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
           onClick={onToggleTheme}
           aria-label={theme === 'dark' ? 'Switch to Cosmic Nebula glow' : 'Switch to Deep Space midnight'}
           title={theme === 'dark' ? 'Cosmic Nebula Glow' : 'Deep Space Midnight'}
-          className="p-2 rounded-xl bg-[#17142D]/85 hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] text-[#F8FAFC] transition-colors cursor-pointer shrink-0"
+          className="p-2 rounded-xl bg-[#101B3D]/85 hover:bg-[#17264D] border border-[rgba(8,199,214,0.28)] text-[#FFFFFF] transition-colors cursor-pointer shrink-0"
         >
           {theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-[#22D3EE]" />
+            <Sun className="w-4 h-4 text-[#08C7D6]" />
           ) : (
-            <Moon className="w-4 h-4 text-[#8B5CF6]" />
+            <Moon className="w-4 h-4 text-[#08C7D6]" />
           )}
         </button>
 
@@ -339,7 +339,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setProfileOpen(prev => !prev)}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#17142D]/90 hover:bg-[#231E46] border border-[rgba(139,92,246,0.32)] text-xs font-bold text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#101B3D]/90 hover:bg-[#17264D] border border-[rgba(8,199,214,0.32)] text-xs font-bold text-[#FFFFFF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <img
                   src={user.avatar || activeCompanion.image}
@@ -351,15 +351,15 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
             }
           >
             <div className="space-y-2 p-1">
-              <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#0B1026] border border-[rgba(139,92,246,0.2)]">
+              <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#0A1233] border border-[rgba(8,199,214,0.2)]">
                 <img
                   src={user.avatar || activeCompanion.image}
                   alt={activeCompanion.name}
                   className="w-9 h-9 rounded-xl object-contain shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#F8FAFC] truncate">{user.name}</p>
-                  <p className="text-[11px] text-[#A5B4CC] truncate">
+                  <p className="text-xs font-extrabold text-[#FFFFFF] truncate">{user.name}</p>
+                  <p className="text-[11px] text-[#B8C6D9] truncate">
                     {activeCompanion.name} · {user.accessId || 'Guest'}
                   </p>
                 </div>
@@ -371,7 +371,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                   onSelectManageSection('settings');
                   setProfileOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#F8FAFC] hover:bg-[#231E46] transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#FFFFFF] hover:bg-[#17264D] transition-colors cursor-pointer"
               >
                 <UserCog className="w-3.5 h-3.5 text-cyan-300" />
                 <span>Personalization · Change Companion</span>
@@ -383,9 +383,9 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
                   onOpenLogin();
                   setProfileOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#A5B4CC] hover:text-[#F8FAFC] hover:bg-[#231E46] transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#B8C6D9] hover:text-[#FFFFFF] hover:bg-[#17264D] transition-colors cursor-pointer"
               >
-                <LogIn className="w-3.5 h-3.5 text-violet-300" />
+                <LogIn className="w-3.5 h-3.5 text-cyan-300" />
                 <span>Switch Account</span>
               </button>
 
@@ -407,7 +407,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenLogin}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#17142D]/85 hover:bg-[#231E46] border border-[rgba(139,92,246,0.3)] text-xs font-bold text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#101B3D]/85 hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-xs font-bold text-[#FFFFFF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <LogIn className="w-3.5 h-3.5 text-cyan-300" />
               <span>Login</span>
@@ -415,7 +415,7 @@ export const CosmicHeader: React.FC<CosmicHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#22D3EE] via-[#3B82F6] to-[#8B5CF6] text-[#070716] text-xs font-black transition-all hover:brightness-110 cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#08C7D6] to-[#0696C8] text-[#02023E] text-xs font-black transition-all hover:brightness-110 cursor-pointer whitespace-nowrap shrink-0"
             >
               Register
             </button>

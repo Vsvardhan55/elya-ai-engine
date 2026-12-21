@@ -113,7 +113,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
       title="Attach a Document"
       subtitle="PDF, TXT, Markdown, CSV, JSON, or code files up to 5 MB."
       icon={
-        <div className="p-2 rounded-xl bg-[#22D3EE]/18 border border-[#22D3EE]/40 text-[#22D3EE]">
+        <div className="p-2 rounded-xl bg-[#08C7D6]/18 border border-[#08C7D6]/40 text-[#08C7D6]">
           <FileText className="w-4 h-4" />
         </div>
       }
@@ -136,8 +136,8 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
           onClick={() => fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
             isDragging
-              ? 'border-[#22D3EE] bg-[#1D1845]/90 shadow-[0_0_24px_rgba(34,211,238,0.22)]'
-              : 'border-[rgba(139,92,246,0.34)] hover:border-[#22D3EE]/65 bg-[#0B1026]/80'
+              ? 'border-[#08C7D6] bg-[#101B3D]/90 shadow-[0_0_24px_rgba(8,199,214,0.22)]'
+              : 'border-[rgba(8,199,214,0.34)] hover:border-[#08C7D6]/65 bg-[#0A1233]/80'
           }`}
         >
           <input
@@ -151,25 +151,25 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
             }}
             className="hidden"
           />
-          <div className="w-11 h-11 rounded-2xl bg-[#17142D] border border-[rgba(139,92,246,0.35)] flex items-center justify-center mb-2.5 text-[#22D3EE] shadow-md">
+          <div className="w-11 h-11 rounded-2xl bg-[#101B3D] border border-[rgba(8,199,214,0.35)] flex items-center justify-center mb-2.5 text-[#08C7D6] shadow-md">
             <Upload className="w-5 h-5" />
           </div>
-          <p className="text-sm font-bold text-[#F8FAFC]">
+          <p className="text-sm font-bold text-[#FFFFFF]">
             {isUploading ? 'Reading file...' : 'Click or drop a file here'}
           </p>
-          <p className="text-xs text-[#A5B4CC] mt-1">
+          <p className="text-xs text-[#B8C6D9] mt-1">
             Supports PDF, TXT, Markdown, JSON, CSV, and code files (max 5 MB)
           </p>
         </div>
 
         {/* Saved Documents */}
         <div className="space-y-2.5">
-          <h3 className="text-xs font-extrabold text-[#A5B4CC]">
+          <h3 className="text-xs font-extrabold text-[#B8C6D9]">
             Saved Documents ({documents.length})
           </h3>
 
           {documents.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[#A5B4CC] border border-[rgba(139,92,246,0.22)] rounded-2xl bg-[#0B1026]/65">
+            <div className="p-6 text-center text-xs text-[#B8C6D9] border border-[rgba(8,199,214,0.22)] rounded-2xl bg-[#0A1233]/65">
               No documents uploaded yet.
             </div>
           ) : (
@@ -184,17 +184,17 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
                     onClick={() => setSelectedDoc(doc)}
                     className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#1D1845] border-[#22D3EE]'
-                        : 'bg-[#0B1026]/85 hover:bg-[#1A163B] border-[rgba(139,92,246,0.24)]'
+                        ? 'bg-[#101B3D] border-[#08C7D6]'
+                        : 'bg-[#0A1233]/85 hover:bg-[#101B3D] border-[rgba(8,199,214,0.24)]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="p-2 rounded-xl bg-[#17142D] border border-[rgba(139,92,246,0.28)] text-[#22D3EE] shrink-0">
+                      <div className="p-2 rounded-xl bg-[#101B3D] border border-[rgba(8,199,214,0.28)] text-[#08C7D6] shrink-0">
                         <BookOpen className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#F8FAFC] truncate">{doc.name}</p>
-                        <div className="flex items-center gap-2 text-[11px] text-[#A5B4CC] mt-0.5 tabular-nums">
+                        <p className="text-xs font-bold text-[#FFFFFF] truncate">{doc.name}</p>
+                        <div className="flex items-center gap-2 text-[11px] text-[#B8C6D9] mt-0.5 tabular-nums">
                           <span>{Math.ceil(doc.fileSize / 1024)} KB</span>
                           <span aria-hidden="true">·</span>
                           <span>{new Date(doc.uploadedAt).toLocaleDateString()}</span>
@@ -233,7 +233,7 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
                           onDocumentDeleted(doc.id);
                           if (selectedDoc?.id === doc.id) setSelectedDoc(null);
                         }}
-                        className="p-1.5 rounded-xl text-[#A5B4CC] hover:text-rose-400 hover:bg-[#17142D] transition-colors cursor-pointer"
+                        className="p-1.5 rounded-xl text-[#B8C6D9] hover:text-rose-400 hover:bg-[#101B3D] transition-colors cursor-pointer"
                         title="Delete document"
                         aria-label="Delete document"
                       >
@@ -248,12 +248,12 @@ export const DocumentModal: React.FC<DocumentModalProps> = ({
         </div>
 
         {selectedDoc && (
-          <div className="space-y-2 border-t border-[rgba(139,92,246,0.22)] pt-4">
-            <div className="flex items-center justify-between text-xs text-[#A5B4CC]">
-              <span className="font-bold text-[#F8FAFC]">{selectedDoc.name}</span>
+          <div className="space-y-2 border-t border-[rgba(8,199,214,0.22)] pt-4">
+            <div className="flex items-center justify-between text-xs text-[#B8C6D9]">
+              <span className="font-bold text-[#FFFFFF]">{selectedDoc.name}</span>
               <span className="tabular-nums">{selectedDoc.textContent.length} characters</span>
             </div>
-            <div className="p-3 rounded-xl bg-[#070716] border border-[rgba(139,92,246,0.24)] text-xs font-mono text-[#F8FAFC] max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
+            <div className="p-3 rounded-xl bg-[#050A24] border border-[rgba(8,199,214,0.24)] text-xs font-mono text-[#FFFFFF] max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
               {selectedDoc.textContent.slice(0, 2500)}
               {selectedDoc.textContent.length > 2500 && '\n\n... [Preview truncated]'}
             </div>

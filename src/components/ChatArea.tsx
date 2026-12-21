@@ -20,6 +20,9 @@ import {
   Edit3,
   History,
   Search,
+  PanelRightClose,
+  PanelRightOpen,
+  Users,
 } from 'lucide-react';
 import { ActionId, Conversation, DocumentItem, Message, User } from '../types';
 import { MarkdownView } from './MarkdownView';
@@ -62,6 +65,8 @@ interface ChatAreaProps {
   onFeedback: (messageId: string, feedback: 'like' | 'dislike') => void;
   onOpenDocuments: () => void;
   onOpenVoice: () => void;
+  onOpenCompanions?: () => void;
+  onToolUsed?: (actionId: ActionId) => void;
   attachedDocument: DocumentItem | null;
   onRemoveAttachedDocument: () => void;
   documents: DocumentItem[];
@@ -101,6 +106,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onFeedback,
   onOpenDocuments,
   onOpenVoice,
+  onOpenCompanions,
+  onToolUsed,
   attachedDocument,
   onRemoveAttachedDocument,
   documents,
@@ -116,6 +123,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
+  const [contextOpen, setContextOpen] = useState(true);
   const [mascotPokeExpr, setMascotPokeExpr] = useState<ElyaExpression | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -198,7 +206,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   return (
     <main className="relative z-10 flex-1 flex flex-col h-full overflow-hidden">
       {/* Cosmic Workspace Toolbar */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-[rgba(139,92,246,0.22)] bg-[#090B1E]/75 backdrop-blur-xl flex items-center justify-between gap-3 shrink-0 z-20">
+      <div className="px-4 sm:px-6 py-2.5 border-b border-[rgba(8,199,214,0.22)] bg-[#0A1233]/75 backdrop-blur-xl flex items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-3 min-w-0">
           <CosmicTabs
             tabs={[
@@ -219,7 +227,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           />
 
           {useSubView === 'chat' && (
-            <h2 className="hidden md:block text-xs sm:text-sm font-extrabold text-[#F8FAFC] truncate max-w-[260px]">
+            <h2 className="hidden md:block text-xs sm:text-sm font-extrabold text-[#FFFFFF] truncate max-w-[260px]">
               {conversation?.title || 'New Conversation'}
             </h2>
           )}
@@ -238,7 +246,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 onClick={() => setHistoryOpen(prev => !prev)}
                 title="Recent conversations"
               >
-                <History className="w-3.5 h-3.5 text-[#22D3EE]" />
+                <History className="w-3.5 h-3.5 text-[#08C7D6]" />
                 <span className="hidden sm:inline">History</span>
               </CosmicButton>
             }
@@ -249,14 +257,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 value={historyQuery}
                 onChange={e => setHistoryQuery(e.target.value)}
                 placeholder="Search chats..."
-                leftIcon={<Search className="w-3.5 h-3.5 text-[#718096]" />}
+                leftIcon={<Search className="w-3.5 h-3.5 text-[#7F93B0]" />}
                 className="py-1.5 text-xs rounded-xl"
               />
-              <div className="px-1 text-[11px] font-bold text-[#A5B4CC]">
+              <div className="px-1 text-[11px] font-bold text-[#B8C6D9]">
                 Recent Conversations ({conversations.length})
               </div>
               {conversations.length === 0 ? (
-                <p className="px-2 py-3 text-xs text-[#718096]">No saved chats yet.</p>
+                <p className="px-2 py-3 text-xs text-[#7F93B0]">No saved chats yet.</p>
               ) : (
                 conversations
                   .filter(c => c.title.toLowerCase().includes(historyQuery.trim().toLowerCase()))
@@ -266,8 +274,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       key={conv.id}
                       className={`flex items-center gap-1 rounded-xl px-2 py-1 transition-colors ${
                         conv.id === conversation?.id
-                          ? 'bg-[#1D1845] border border-cyan-400/35'
-                          : 'hover:bg-[#1E1A3E]'
+                          ? 'bg-[#101B3D] border border-cyan-400/35'
+                          : 'hover:bg-[#17264D]'
                       }`}
                     >
                       <button
@@ -278,8 +286,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         }}
                         className={`flex-1 min-w-0 py-1 px-1 text-left text-xs cursor-pointer truncate ${
                           conv.id === conversation?.id
-                            ? 'font-extrabold text-[#22D3EE]'
-                            : 'text-[#F8FAFC] font-medium'
+                            ? 'font-extrabold text-[#08C7D6]'
+                            : 'text-[#FFFFFF] font-medium'
                         }`}
                       >
                         {conv.title}
@@ -292,7 +300,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         }}
                         title="Delete conversation"
                         aria-label={`Delete ${conv.title}`}
-                        className="p-1 rounded-lg text-[#718096] hover:text-rose-400 transition-colors cursor-pointer shrink-0"
+                        className="p-1 rounded-lg text-[#7F93B0] hover:text-rose-400 transition-colors cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -348,19 +356,36 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </CosmicButton>
             )
           )}
+          {useSubView === 'chat' && (
+            <button
+              type="button"
+              onClick={() => setContextOpen(prev => !prev)}
+              title={contextOpen ? 'Hide context panel' : 'Show context panel'}
+              aria-label={contextOpen ? 'Hide context panel' : 'Show context panel'}
+              className="hidden xl:inline-flex items-center justify-center p-1.5 rounded-lg bg-[#101B3D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.22)] text-[#B8C6D9] hover:text-[#FFFFFF] transition-colors cursor-pointer"
+            >
+              {contextOpen ? (
+                <PanelRightClose className="w-3.5 h-3.5" />
+              ) : (
+                <PanelRightOpen className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Sub-view 1: Cosmic AI Tools Panel */}
+      {/* Sub-view 1: AI Tools Panel */}
       {useSubView === 'tools' ? (
         <ActionsPanel
           initialActionId={selectedActionId}
           documents={documents}
           onDocumentUploaded={onDocumentUploaded}
           onContinueInChat={onContinueActionInChat}
+          onToolUsed={onToolUsed}
         />
       ) : (
-        <>
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Sub-view 2: Main Conversational Interface */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
             <div className="max-w-3xl mx-auto space-y-5">
@@ -377,13 +402,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     title="Tap ELYA"
                   />
                   <div className="space-y-1.5">
-                    <h3 className="text-xl font-black cosmic-text-gradient">
+                    <h3 className="text-xl font-bold tracking-tight text-[#FFFFFF]">
                       {emptyViewKind === 'new-chat'
-                        ? "Hi! I'm ELYA. Ready for a fresh cosmic chat?"
-                        : "Hi! I'm ELYA. What would you like to explore today?"}
+                        ? "Ready for a fresh conversation"
+                        : "How can I help you today?"}
                     </h3>
-                    <p className="text-xs sm:text-sm text-[#A5B4CC] max-w-md">
-                      Type a message below, attach a file, switch to AI Tools, or tap the mic to talk.
+                    <p className="text-xs sm:text-sm text-[#B8C6D9] max-w-md">
+                      Type a message below, attach a document, open AI Tools, or start a voice session.
                     </p>
                   </div>
 
@@ -393,7 +418,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         key={prompt}
                         type="button"
                         onClick={() => onSendMessage(prompt)}
-                        className="px-3.5 py-2 rounded-2xl bg-[#17142D]/80 hover:bg-[#231E46] border border-[rgba(139,92,246,0.28)] hover:border-cyan-400/55 text-xs font-semibold text-[#F8FAFC] transition-all cursor-pointer"
+                        className="px-3.5 py-2 rounded-2xl bg-[#101B3D]/80 hover:bg-[#17264D] border border-[rgba(8,199,214,0.28)] hover:border-cyan-400/55 text-xs font-semibold text-[#FFFFFF] transition-all cursor-pointer"
                       >
                         {prompt}
                       </button>
@@ -462,8 +487,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                           <div
                             className={`rounded-2xl px-4 py-3 ${
                               isUser
-                                ? 'bg-gradient-to-br from-[#8B5CF6]/35 via-[#3B82F6]/25 to-[#22D3EE]/18 border border-[rgba(139,92,246,0.5)] text-[#F8FAFC] text-[15px] leading-relaxed whitespace-pre-wrap shadow-[0_8px_24px_rgba(59,130,246,0.18)]'
-                                : 'bg-[#17142D]/82 backdrop-blur-xl border border-[rgba(139,92,246,0.28)] text-[#F8FAFC] shadow-[0_12px_32px_rgba(3,4,16,0.55)]'
+                                ? 'bg-gradient-to-br from-[#08C7D6]/26 via-[#0696C8]/20 to-[#0A1233]/75 border border-[rgba(8,199,214,0.5)] text-[#FFFFFF] text-[15px] leading-relaxed whitespace-pre-wrap shadow-[0_8px_24px_rgba(8,199,214,0.18)]'
+                                : 'bg-[#101B3D]/82 backdrop-blur-xl border border-[rgba(8,199,214,0.28)] text-[#FFFFFF] shadow-[0_12px_32px_rgba(2,2,36,0.55)]'
                             }`}
                           >
                             {isUser ? msg.content : <MarkdownView content={msg.content} />}
@@ -478,7 +503,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                               setEditingMsgId(msg.id);
                               setEditingText(msg.content);
                             }}
-                            className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold text-[#A5B4CC] hover:text-[#22D3EE] hover:bg-[#17142D] transition-colors cursor-pointer"
+                            className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold text-[#B8C6D9] hover:text-[#08C7D6] hover:bg-[#101B3D] transition-colors cursor-pointer"
                             title="Edit and resend message"
                           >
                             <Edit3 className="w-3 h-3" />
@@ -488,11 +513,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                         {/* Assistant Response Toolbar */}
                         {!isUser && (
-                          <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-[#A5B4CC]">
+                          <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-[#B8C6D9]">
                             <button
                               type="button"
                               onClick={() => handleCopy(msg.id, msg.content)}
-                              className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#17142D] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                              className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#101B3D] hover:text-[#FFFFFF] transition-colors cursor-pointer"
                               title="Copy response"
                             >
                               {copiedId === msg.id ? (
@@ -502,7 +527,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3.5 h-3.5 text-[#22D3EE]" />
+                                  <Copy className="w-3.5 h-3.5 text-[#08C7D6]" />
                                   <span>Copy</span>
                                 </>
                               )}
@@ -511,7 +536,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleSpeak(msg.id, msg.content)}
-                              className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#17142D] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                              className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#101B3D] hover:text-[#FFFFFF] transition-colors cursor-pointer"
                               title={speakingMsgId === msg.id ? 'Stop speaking' : 'Read aloud'}
                             >
                               {speakingMsgId === msg.id ? (
@@ -521,7 +546,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                 </>
                               ) : (
                                 <>
-                                  <Volume2 className="w-3.5 h-3.5 text-[#8B5CF6]" />
+                                  <Volume2 className="w-3.5 h-3.5 text-[#08C7D6]" />
                                   <span>Speak</span>
                                 </>
                               )}
@@ -531,10 +556,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                               <button
                                 type="button"
                                 onClick={onRegenerate}
-                                className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#17142D] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                                className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#101B3D] hover:text-[#FFFFFF] transition-colors cursor-pointer"
                                 title="Regenerate response"
                               >
-                                <RotateCcw className="w-3.5 h-3.5 text-[#22D3EE]" />
+                                <RotateCcw className="w-3.5 h-3.5 text-[#08C7D6]" />
                                 <span>Regenerate</span>
                               </button>
                             )}
@@ -546,8 +571,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                 aria-label="Helpful response"
                                 className={`p-1 rounded-lg transition-colors cursor-pointer ${
                                   msg.metadata?.feedback === 'like'
-                                    ? 'text-[#22D3EE] bg-[#17142D]'
-                                    : 'hover:bg-[#17142D] hover:text-[#F8FAFC]'
+                                    ? 'text-[#08C7D6] bg-[#101B3D]'
+                                    : 'hover:bg-[#101B3D] hover:text-[#FFFFFF]'
                                 }`}
                               >
                                 <ThumbsUp className="w-3.5 h-3.5" />
@@ -558,8 +583,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                 aria-label="Not helpful response"
                                 className={`p-1 rounded-lg transition-colors cursor-pointer ${
                                   msg.metadata?.feedback === 'dislike'
-                                    ? 'text-rose-400 bg-[#17142D]'
-                                    : 'hover:bg-[#17142D] hover:text-[#F8FAFC]'
+                                    ? 'text-rose-400 bg-[#101B3D]'
+                                    : 'hover:bg-[#101B3D] hover:text-[#FFFFFF]'
                                 }`}
                               >
                                 <ThumbsDown className="w-3.5 h-3.5" />
@@ -584,11 +609,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       animated
                     />
                   </div>
-                  <div className="max-w-[88%] sm:max-w-[82%] rounded-2xl bg-[#17142D]/85 backdrop-blur-xl border border-cyan-400/35 px-4 py-3 text-[#F8FAFC] shadow-[0_8px_28px_rgba(34,211,238,0.14)]">
+                  <div className="max-w-[88%] sm:max-w-[82%] rounded-2xl bg-[#101B3D]/85 backdrop-blur-xl border border-cyan-400/35 px-4 py-3 text-[#FFFFFF] shadow-[0_8px_28px_rgba(8,199,214,0.14)]">
                     {streamingContent ? (
                       <MarkdownView content={streamingContent} />
                     ) : (
-                      <CosmicLoader label="ELYA is thinking across the cosmos..." size="sm" className="py-1" />
+                      <CosmicLoader label="Thinking..." size="sm" className="py-1" />
                     )}
                   </div>
                 </div>
@@ -654,14 +679,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
               <CosmicCard
                 glow="violet"
-                className="flex items-end gap-2 rounded-2xl p-2 focus-within:border-[#22D3EE]/70 transition-colors"
+                className="flex items-end gap-2 rounded-2xl p-2 focus-within:border-[#08C7D6]/70 transition-colors"
               >
                 <button
                   type="button"
                   onClick={onOpenDocuments}
                   title="Attach document"
                   aria-label="Attach document"
-                  className="p-2 rounded-xl text-[#A5B4CC] hover:text-[#22D3EE] hover:bg-[#231E46] transition-colors cursor-pointer shrink-0"
+                  className="p-2 rounded-xl text-[#B8C6D9] hover:text-[#08C7D6] hover:bg-[#17264D] transition-colors cursor-pointer shrink-0"
                 >
                   <Paperclip className="w-4 h-4" />
                 </button>
@@ -671,7 +696,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   onClick={onOpenVoice}
                   title="Voice input"
                   aria-label="Voice input"
-                  className="p-2 rounded-xl text-[#A5B4CC] hover:text-[#D946EF] hover:bg-[#231E46] transition-colors cursor-pointer shrink-0"
+                  className="p-2 rounded-xl text-[#B8C6D9] hover:text-[#0696C8] hover:bg-[#17264D] transition-colors cursor-pointer shrink-0"
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -688,7 +713,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   }}
                   placeholder="Message ELYA..."
                   rows={1}
-                  className="flex-1 bg-transparent py-2 px-1 text-sm text-[#F8FAFC] placeholder-[#718096] focus:outline-none resize-none max-h-40 leading-relaxed"
+                  className="flex-1 bg-transparent py-2 px-1 text-sm text-[#FFFFFF] placeholder-[#7F93B0] focus:outline-none resize-none max-h-40 leading-relaxed"
                 />
 
                 {isStreaming ? (
@@ -720,7 +745,156 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </CosmicCard>
             </div>
           </div>
-        </>
+          </div>
+
+          {/* Collapsible Contextual Right Panel */}
+          {contextOpen && (
+            <aside className="hidden xl:flex flex-col w-72 shrink-0 border-l border-[rgba(8,199,214,0.16)] bg-[#0A1233]/55 backdrop-blur-lg p-4 space-y-4 overflow-y-auto">
+              {/* Active Companion */}
+              <div className="rounded-xl bg-[#101B3D]/90 border border-[rgba(8,199,214,0.18)] p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7F93B0]">
+                    Companion
+                  </span>
+                  {onOpenCompanions && (
+                    <button
+                      type="button"
+                      onClick={onOpenCompanions}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#08C7D6] hover:underline cursor-pointer"
+                    >
+                      <Users className="w-3 h-3" />
+                      Switch
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={companionSrc || activeCompanion.image}
+                    alt={activeCompanion.name}
+                    className="w-11 h-11 rounded-xl object-contain bg-[#0A1233] border border-[rgba(8,199,214,0.2)] p-1 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#FFFFFF] truncate">
+                      {activeCompanion.name}
+                    </p>
+                    <p className="text-xs text-[#B8C6D9] truncate">
+                      {activeCompanion.category}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Attached Document */}
+              <div className="rounded-xl bg-[#101B3D]/90 border border-[rgba(8,199,214,0.18)] p-3.5 space-y-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7F93B0] block">
+                  Document Context
+                </span>
+                {attachedDocument ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <FileText className="w-4 h-4 text-[#08C7D6] shrink-0 mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-[#FFFFFF] truncate">
+                          {attachedDocument.name}
+                        </p>
+                        <p className="text-[11px] text-[#B8C6D9] tabular-nums mt-0.5">
+                          {Math.max(1, Math.ceil(attachedDocument.fileSize / 1024))} KB ·{' '}
+                          {attachedDocument.textContent.length.toLocaleString()} chars
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CosmicButton
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={onOpenDocuments}
+                        className="flex-1"
+                      >
+                        Change
+                      </CosmicButton>
+                      <CosmicButton
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={onRemoveAttachedDocument}
+                      >
+                        Remove
+                      </CosmicButton>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-[#B8C6D9] leading-relaxed">
+                      Attach a PDF, Markdown, code, or text file to ask questions about it.
+                    </p>
+                    <CosmicButton
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      onClick={onOpenDocuments}
+                      className="w-full"
+                    >
+                      <Paperclip className="w-3.5 h-3.5 text-[#08C7D6]" />
+                      Attach Document
+                    </CosmicButton>
+                  </div>
+                )}
+              </div>
+
+              {/* Conversation Details */}
+              <div className="rounded-xl bg-[#101B3D]/90 border border-[rgba(8,199,214,0.18)] p-3.5 space-y-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7F93B0] block">
+                  Details
+                </span>
+                <dl className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[#B8C6D9]">Messages</dt>
+                    <dd className="font-semibold text-[#FFFFFF] tabular-nums">
+                      {messages.length}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[#B8C6D9]">Saved Docs</dt>
+                    <dd className="font-semibold text-[#FFFFFF] tabular-nums">
+                      {documents.length}
+                    </dd>
+                  </div>
+                  {conversation?.updatedAt && (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[#B8C6D9]">Updated</dt>
+                      <dd className="font-medium text-[#FFFFFF] tabular-nums">
+                        {new Date(conversation.updatedAt).toLocaleDateString()}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="pt-2 border-t border-[rgba(8,199,214,0.14)] flex flex-col gap-1.5">
+                  <CosmicButton
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={onNewChat}
+                    className="w-full justify-start"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#08C7D6]" />
+                    New Conversation
+                  </CosmicButton>
+                  <CosmicButton
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => onChangeUseSubView('tools')}
+                    className="w-full justify-start"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#08C7D6]" />
+                    Open AI Tools
+                  </CosmicButton>
+                </div>
+              </div>
+            </aside>
+          )}
+        </div>
       )}
     </main>
   );

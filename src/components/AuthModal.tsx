@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { User as UserIcon, Lock, Mail, ArrowRight, KeyRound, Dices, X } from 'lucide-react';
 import { User } from '../types';
 import { api } from '../services/api';
-import { ElyaMascot } from './ElyaMascot';
+import { BrandLogo } from './BrandLogo';
 import { generateDistinctAccessId, validateDistinctAccessId } from './AuthPages';
 import { DEFAULT_COMPANION } from '../data/companions';
 import { CosmicButton, CosmicInput, CosmicModal, CosmicTabs } from './cosmic';
@@ -84,7 +84,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close sign in dialog"
-          className="absolute right-4 top-4 p-1.5 rounded-xl text-[#A5B4CC] hover:text-[#F8FAFC] hover:bg-[#231E46] transition-colors cursor-pointer"
+          className="absolute right-4 top-4 p-1.5 rounded-xl text-[#B8C6D9] hover:text-[#FFFFFF] hover:bg-[#17264D] transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -92,17 +92,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Heading */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-1">
-            <ElyaMascot
-              expression={error ? 'crying' : isRegister ? 'excited' : 'waving'}
-              size={84}
-              animated
-              priority
-            />
+            <BrandLogo variant="stacked-white" size={76} priority />
           </div>
-          <h2 className="text-xl font-black cosmic-text-gradient">
+          <h2 className="text-xl font-black text-[#FFFFFF]">
             {isRegister ? 'Create Your ELYA Account' : 'Welcome Back to ELYA'}
           </h2>
-          <p className="text-xs text-[#A5B4CC]">
+          <p className="text-xs text-[#B8C6D9]">
             {isRegister
               ? 'Get your 8-character Access ID to save chats, memories, and documents.'
               : 'Sign in with your email or 8-character Access ID.'}
@@ -133,25 +128,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {isRegister && (
             <>
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#F8FAFC]">Name</label>
+                <label className="text-xs font-bold text-[#FFFFFF]">Name</label>
                 <CosmicInput
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="Your name"
                   required
-                  leftIcon={<UserIcon className="w-4 h-4 text-[#718096]" />}
+                  leftIcon={<UserIcon className="w-4 h-4 text-[#7F93B0]" />}
                   className="py-2 text-xs rounded-xl"
                 />
               </div>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#F8FAFC]">8-Character Access ID</label>
+                  <label className="text-xs font-bold text-[#FFFFFF]">8-Character Access ID</label>
                   <button
                     type="button"
                     onClick={() => setAccessId(generateDistinctAccessId())}
-                    className="flex items-center gap-1 text-[11px] font-bold text-[#22D3EE] hover:underline cursor-pointer"
+                    className="flex items-center gap-1 text-[11px] font-bold text-[#08C7D6] hover:underline cursor-pointer"
                   >
                     <Dices className="w-3 h-3" />
                     <span>New ID</span>
@@ -162,14 +157,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={accessId}
                   maxLength={8}
                   onChange={e => setAccessId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-                  className="w-full bg-[#090C20]/90 border border-[rgba(139,92,246,0.28)] focus:border-[#22D3EE] rounded-xl px-3 py-2 font-mono text-xs font-bold tracking-[0.22em] text-center text-[#F8FAFC] focus:outline-none"
+                  className="w-full bg-[#0A1233]/90 border border-[rgba(8,199,214,0.28)] focus:border-[#08C7D6] rounded-xl px-3 py-2 font-mono text-xs font-bold tracking-[0.22em] text-center text-[#FFFFFF] focus:outline-none"
                 />
               </div>
             </>
           )}
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-[#F8FAFC]">
+            <label className="text-xs font-bold text-[#FFFFFF]">
               {isRegister ? 'Email' : 'Email or 8-Character Access ID'}
             </label>
             <CosmicInput
@@ -178,20 +173,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onChange={e => setEmail(e.target.value)}
               placeholder={isRegister ? 'you@domain.com' : 'you@domain.com or ELYA47K9'}
               required
-              leftIcon={<Mail className="w-4 h-4 text-[#718096]" />}
+              leftIcon={<Mail className="w-4 h-4 text-[#7F93B0]" />}
               className="py-2 text-xs rounded-xl"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-[#F8FAFC]">Password</label>
+            <label className="text-xs font-bold text-[#FFFFFF]">Password</label>
             <CosmicInput
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              leftIcon={<Lock className="w-4 h-4 text-[#718096]" />}
+              leftIcon={<Lock className="w-4 h-4 text-[#7F93B0]" />}
               className="py-2 text-xs rounded-xl"
             />
           </div>
@@ -208,7 +203,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </CosmicButton>
         </form>
 
-        <div className="pt-2 border-t border-[rgba(139,92,246,0.22)]">
+        <div className="pt-2 border-t border-[rgba(8,199,214,0.22)]">
           <CosmicButton
             type="button"
             variant="secondary"
@@ -217,7 +212,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             disabled={loading}
             className="w-full"
           >
-            <KeyRound className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <KeyRound className="w-3.5 h-3.5 text-[#08C7D6]" />
             <span>Demo Sign In (ELYA47K9)</span>
           </CosmicButton>
         </div>

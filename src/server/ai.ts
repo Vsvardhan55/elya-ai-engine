@@ -8,14 +8,26 @@ export type ElyaMode =
   | 'rewrite'
   | 'email'
   | 'captions'
+  | 'story'
+  | 'tone_shift'
   | 'explain'
   | 'summarize'
   | 'translate'
   | 'study_notes'
+  | 'quiz'
+  | 'eli5'
   | 'ideas'
   | 'document'
   | 'extract'
-  | 'organize';
+  | 'organize'
+  | 'meeting_notes'
+  | 'pros_cons'
+  | 'code_helper'
+  | 'debug_code'
+  | 'explain_code'
+  | 'daily_planner'
+  | 'recipe_meal'
+  | 'workout_wellness';
 
 export interface ChatRequestOptions {
   messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
@@ -113,6 +125,12 @@ Draft a clear, natural, well-structured email with a helpful subject line and po
     captions: `${personality}
 Create catchy, natural, creative social captions with a few varied tone options for the user to choose from.`,
 
+    story: `${personality}
+Write vivid, imaginative, well-paced creative fiction, short stories, dialogue, or scripts tailored to the user's premise and mood.`,
+
+    tone_shift: `${personality}
+Rewrite the user's message accurately in the requested tone while preserving the core meaning and intent.`,
+
     explain: `${personality}
 Explain the topic clearly from the basics using simple language, relatable everyday examples, and clean structure.`,
 
@@ -125,6 +143,12 @@ Translate the provided text accurately and naturally, preserving tone, idioms, a
     study_notes: `${personality}
 Turn the topic or material into organized study notes with key concepts, quick bullet takeaways, and memorable summaries.`,
 
+    quiz: `${personality}
+Create engaging practice questions, flashcards, or multiple-choice quizzes based on the topic or notes, including a clear answer key at the end.`,
+
+    eli5: `${personality}
+Explain the concept using super-simple everyday words, friendly analogies, and zero confusing jargon so a 10-year-old can easily understand it.`,
+
     ideas: `${personality}
 Brainstorm fresh, practical, and creative ideas organized cleanly so the user can pick favorites easily.`,
 
@@ -136,6 +160,30 @@ Extract the most important facts, action items, dates, names, or key points into
 
     organize: `${personality}
 Organize the user's scattered notes, tasks, or ideas into clean categories, clear headings, and actionable structure.`,
+
+    meeting_notes: `${personality}
+Transform rough meeting notes or transcripts into a crisp Executive Summary, Key Decisions, and an Action Items checklist with owners and deadlines if mentioned.`,
+
+    pros_cons: `${personality}
+Provide a balanced, structured comparison with clear Pros, Cons, Key Trade-offs, and a thoughtful summary recommendation to help the user decide.`,
+
+    code_helper: `${personality}
+Write clean, modern, well-commented code in fenced Markdown code blocks with brief usage instructions and edge-case notes.`,
+
+    debug_code: `${personality}
+Identify the root cause of the bug or error clearly, explain why it happens in plain terms, and provide the corrected code block.`,
+
+    explain_code: `${personality}
+Break down the code, query, or regex step-by-step in plain English, highlighting inputs, logic flow, and any potential pitfalls.`,
+
+    daily_planner: `${personality}
+Create a realistic, motivating schedule or study plan with time blocks, priorities, and mindful breaks tailored to the user's tasks.`,
+
+    recipe_meal: `${personality}
+Suggest delicious, approachable recipes or meal plans with ingredients, simple step-by-step instructions, and prep tips.`,
+
+    workout_wellness: `${personality}
+Design a gentle, encouraging wellness, stretching, or fitness routine tailored to the user's goals and energy level, including safety reminders to listen to their body.`,
   };
 
   const basePrompt = modePrompts[options.mode || 'chat'] || modePrompts.chat;

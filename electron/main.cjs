@@ -279,7 +279,7 @@ function createWindow(targetUrl) {
     height: 840,
     minWidth: 880,
     minHeight: 620,
-    backgroundColor: '#FDF9FF',
+    backgroundColor: '#050A24',
     title: 'ELYA AI - Personal AI Companion',
     ...(iconPath ? { icon: iconPath } : {}),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',

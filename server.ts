@@ -677,15 +677,35 @@ app.get('/api/system/health', (_req: Request, res: Response) => {
 async function startServer() {
   const httpServer = http.createServer(app);
 
+  let viteClose: (() => Promise<void>) | null = null;
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+    let proxyWsConfig: { protocol?: 'ws' | 'wss'; clientPort?: number } = {};
+    if (process.env.APP_URL) {
+      try {
+        const parsed = new URL(process.env.APP_URL);
+        if (parsed.protocol === 'https:') {
+          proxyWsConfig = {
+            protocol: 'wss',
+            clientPort: parsed.port ? parseInt(parsed.port, 10) : 443,
+          };
+        }
+      } catch {
+        // Ignore malformed APP_URL
+      }
+    }
+
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+        hmr: disableHmr ? false : { overlay: true },
+        ws: disableHmr ? false : { server: httpServer, ...proxyWsConfig },
       },
       appType: 'spa',
     });
+    viteClose = () => vite.close();
     app.use(vite.middlewares);
   } else {
     const distCandidates = [
@@ -705,16 +725,32 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, cliHost, () => {
-    console.log(`[ELYA AI] Server online at http://${cliHost}:${PORT}`);
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    console.error(`[ELYA AI] HTTP server error (${err.code || 'UNKNOWN'}):`, err.message);
   });
 
-  const shutdown = () => {
+  httpServer.listen(PORT, cliHost, () => {
+    console.log(`[ELYA AI] Server online at http://${cliHost}:${PORT} (${isProd ? 'production' : 'development'})`);
+  });
+
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try {
+      if (viteClose) await viteClose();
+    } catch {
+      // Ignore Vite close errors on exit
+    }
     httpServer.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 1500).unref();
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => {
+    void shutdown();
+  });
+  process.on('SIGTERM', () => {
+    void shutdown();
+  });
 }
 
 startServer().catch(err => {

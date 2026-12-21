@@ -41,6 +41,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ThemeMode, User } from '../types';
 import { api } from '../services/api';
+import { BrandLogo } from './BrandLogo';
 import { ElyaMascot } from './ElyaMascot';
 import {
   COMPANION_CATEGORIES,
@@ -136,40 +137,37 @@ const AuthPageShell: React.FC<AuthPageShellProps> = ({
   theme,
   onToggleTheme,
   onBackToApp,
-  showPlanets = true,
+  showPlanets = false,
   children,
 }) => (
-  <div className="relative min-h-screen w-screen overflow-x-hidden overflow-y-auto cosmic-space-bg text-[#F8FAFC] font-sans flex flex-col">
-    <CosmicBackground variant="showcase" showPlanets={showPlanets} />
+  <div className="relative min-h-screen w-screen overflow-x-hidden overflow-y-auto elya-canvas-bg text-[#FFFFFF] font-sans flex flex-col">
+    <CosmicBackground variant="workspace" showPlanets={showPlanets} />
 
-    {/* Transparent Cosmic Top Bar */}
-    <header className="relative z-20 h-14 border-b border-[rgba(139,92,246,0.24)] bg-[#080A1E]/78 backdrop-blur-2xl px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
+    {/* Top Bar */}
+    <header className="relative z-20 h-14 border-b border-[rgba(8,199,214,0.16)] bg-[#050A24]/85 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
       <button
         type="button"
         onClick={onBackToApp}
-        className="flex items-center gap-2 text-xs font-bold text-[#A5B4CC] hover:text-cyan-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        className="flex items-center gap-2 text-xs font-medium text-[#B8C6D9] hover:text-[#FFFFFF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
-        <ArrowLeft className="w-4 h-4 text-[#22D3EE]" />
+        <ArrowLeft className="w-4 h-4 text-[#08C7D6]" />
         <span>Back to ELYA</span>
       </button>
 
-      <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
-        <ElyaMascot expression="waving" size={28} variant="badge" animated={false} priority />
-        <span className="font-black text-base tracking-tight cosmic-text-gradient">
-          ELYA AI
-        </span>
+      <div className="flex items-center whitespace-nowrap shrink-0">
+        <BrandLogo variant="horizontal-white" size={26} priority />
       </div>
 
       <button
         type="button"
         onClick={onToggleTheme}
-        aria-label={theme === 'dark' ? 'Switch to Cosmic Nebula glow' : 'Switch to Deep Space midnight'}
-        className="p-2 rounded-xl bg-[#17142D]/90 hover:bg-[#231E46] border border-[rgba(139,92,246,0.3)] text-[#F8FAFC] transition-colors cursor-pointer shrink-0"
+        aria-label={theme === 'dark' ? 'Switch to Ocean Cyan palette' : 'Switch to Deep Navy palette'}
+        className="p-2 rounded-lg bg-[#101B3D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.2)] text-[#FFFFFF] transition-colors cursor-pointer shrink-0"
       >
         {theme === 'dark' ? (
-          <Sun className="w-4 h-4 text-[#22D3EE]" />
+          <Sun className="w-4 h-4 text-[#08C7D6]" />
         ) : (
-          <Moon className="w-4 h-4 text-[#8B5CF6]" />
+          <Moon className="w-4 h-4 text-[#08C7D6]" />
         )}
       </button>
     </header>
@@ -242,21 +240,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       onBackToApp={onBackToApp}
     >
       <CosmicCard glow="violet" className="w-full max-w-md my-auto p-6 sm:p-8 space-y-6 animate-fadeIn">
-        {/* Mascot + Title */}
-        <div className="text-center space-y-2">
+        {/* Official Brand Logo + Title */}
+        <div className="text-center space-y-2.5">
           <div className="flex justify-center">
-            <ElyaMascot
-              expression={error ? 'crying' : loading ? 'thinking' : 'waving'}
-              size={92}
-              animated
-              priority
-            />
+            <BrandLogo variant="stacked-white" size={92} priority />
           </div>
-          <h1 className="text-2xl font-black tracking-tight cosmic-text-gradient">
+          <h1 className="text-2xl font-bold tracking-tight text-[#FFFFFF]">
             Sign in to ELYA
           </h1>
-          <p className="text-xs sm:text-sm text-[#A5B4CC]">
-            Use your email or 8-character Access ID to open your cosmic workspace.
+          <p className="text-xs sm:text-sm text-[#B8C6D9]">
+            Use your email or 8-character Access ID to open your workspace.
           </p>
         </div>
 
@@ -281,7 +274,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="login-identifier" className="text-xs font-bold text-[#F8FAFC]">
+            <label htmlFor="login-identifier" className="text-xs font-bold text-[#FFFFFF]">
               Email or 8-Character Access ID
             </label>
             <CosmicInput
@@ -294,9 +287,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               required
               leftIcon={
                 looksLikeAccessId ? (
-                  <KeyRound className="w-4 h-4 text-[#22D3EE]" />
+                  <KeyRound className="w-4 h-4 text-[#08C7D6]" />
                 ) : (
-                  <Mail className="w-4 h-4 text-[#718096]" />
+                  <Mail className="w-4 h-4 text-[#7F93B0]" />
                 )
               }
             />
@@ -310,8 +303,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       key={idx}
                       className={`h-7 rounded-lg border flex items-center justify-center font-mono text-xs font-black transition-colors ${
                         char
-                          ? 'bg-[#121638] border-[#22D3EE]/60 text-[#22D3EE]'
-                          : 'bg-[#090C20]/60 border-[rgba(139,92,246,0.2)] text-[#718096]/50'
+                          ? 'bg-[#121638] border-[#08C7D6]/60 text-[#08C7D6]'
+                          : 'bg-[#0A1233]/60 border-[rgba(8,199,214,0.2)] text-[#7F93B0]/50'
                       }`}
                     >
                       {char || '•'}
@@ -324,14 +317,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="login-password" className="text-xs font-bold text-[#F8FAFC]">
+              <label htmlFor="login-password" className="text-xs font-bold text-[#FFFFFF]">
                 Password
               </label>
               {onGoForgotPassword && (
                 <button
                   type="button"
                   onClick={onGoForgotPassword}
-                  className="text-[11px] font-bold text-[#22D3EE] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[#08C7D6] hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -345,13 +338,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               placeholder="••••••••"
               autoComplete="current-password"
               required
-              leftIcon={<Lock className="w-4 h-4 text-[#718096]" />}
+              leftIcon={<Lock className="w-4 h-4 text-[#7F93B0]" />}
               rightSlot={
                 <button
                   type="button"
                   onClick={() => setShowPassword(prev => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="p-1 text-[#A5B4CC] hover:text-white cursor-pointer"
+                  className="p-1 text-[#B8C6D9] hover:text-white cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -371,7 +364,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </CosmicButton>
         </form>
 
-        <div className="pt-4 border-t border-[rgba(139,92,246,0.22)] space-y-2.5">
+        <div className="pt-4 border-t border-[rgba(8,199,214,0.22)] space-y-2.5">
           <CosmicButton
             type="button"
             variant="secondary"
@@ -380,16 +373,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             disabled={loading}
             className="w-full"
           >
-            <KeyRound className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
+            <KeyRound className="w-3.5 h-3.5 text-[#08C7D6] shrink-0" />
             <span>Quick Demo Sign In (Access ID: ELYA47K9)</span>
           </CosmicButton>
 
-          <p className="text-center text-xs text-[#A5B4CC]">
+          <p className="text-center text-xs text-[#B8C6D9]">
             New to ELYA?{' '}
             <button
               type="button"
               onClick={onGoRegister}
-              className="font-extrabold text-[#22D3EE] hover:underline cursor-pointer"
+              className="font-extrabold text-[#08C7D6] hover:underline cursor-pointer"
             >
               Create an account with an 8-character Access ID
             </button>
@@ -428,25 +421,25 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
       onBackToApp={onBackToApp}
     >
       <CosmicCard glow="cyan" className="w-full max-w-md my-auto p-6 sm:p-8 space-y-5 animate-fadeIn">
-        <div className="text-center space-y-2">
+        <div className="text-center space-y-2.5">
           <div className="flex justify-center">
-            <ElyaMascot expression={submitted ? 'happy' : 'thinking'} size={86} animated priority />
+            <BrandLogo variant="stacked-white" size={82} priority />
           </div>
-          <h1 className="text-2xl font-black tracking-tight cosmic-text-gradient">
+          <h1 className="text-2xl font-bold tracking-tight text-[#FFFFFF]">
             {mode === 'reset' ? 'Password Reset' : 'Account & Access Recovery'}
           </h1>
-          <p className="text-xs sm:text-sm text-[#A5B4CC] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#B8C6D9] leading-relaxed">
             {mode === 'reset'
-              ? 'Verify your account email or 8-character Access ID to restore cosmic workspace access.'
+              ? 'Verify your account email or 8-character Access ID to restore workspace access.'
               : 'Enter your registered email or 8-character Access ID for recovery guidance.'}
           </p>
         </div>
 
         {submitted ? (
-          <div className="p-4 rounded-2xl bg-[#0B1026]/90 border border-cyan-400/40 space-y-2 text-xs text-[#F8FAFC]">
-            <p className="font-extrabold text-[#22D3EE]">Recovery guidance ready</p>
-            <p className="text-[#A5B4CC] leading-relaxed">
-              Your local ELYA workspace uses your 8-character Access ID and password stored locally on your server instance. Sign in using your saved Access ID, use the Demo account (<code className="font-mono text-cyan-300">ELYA47K9</code>), or create a fresh cosmic profile anytime.
+          <div className="p-4 rounded-xl bg-[#0A1233]/90 border border-[rgba(8,199,214,0.28)] space-y-2 text-xs text-[#FFFFFF]">
+            <p className="font-semibold text-[#08C7D6]">Recovery guidance ready</p>
+            <p className="text-[#B8C6D9] leading-relaxed">
+              Your local ELYA workspace uses your 8-character Access ID and password stored locally on your server instance. Sign in using your saved Access ID, use the Demo account (<code className="font-mono text-[#08C7D6]">ELYA47K9</code>), or create a new profile anytime.
             </p>
           </div>
         ) : (
@@ -458,7 +451,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
             className="space-y-4"
           >
             <div className="space-y-1.5">
-              <label htmlFor="recovery-id" className="text-xs font-bold text-[#F8FAFC]">
+              <label htmlFor="recovery-id" className="text-xs font-bold text-[#FFFFFF]">
                 Email or 8-Character Access ID
               </label>
               <CosmicInput
@@ -468,13 +461,13 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
                 onChange={e => setIdentifier(e.target.value)}
                 placeholder="you@domain.com or ELYA47K9"
                 required
-                leftIcon={<KeyRound className="w-4 h-4 text-[#22D3EE]" />}
+                leftIcon={<KeyRound className="w-4 h-4 text-[#08C7D6]" />}
               />
             </div>
 
             {mode === 'reset' && (
               <div className="space-y-1.5">
-                <label htmlFor="recovery-pw" className="text-xs font-bold text-[#F8FAFC]">
+                <label htmlFor="recovery-pw" className="text-xs font-bold text-[#FFFFFF]">
                   New Password
                 </label>
                 <CosmicInput
@@ -485,7 +478,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
                   placeholder="At least 6 characters"
                   minLength={6}
                   required
-                  leftIcon={<Lock className="w-4 h-4 text-[#718096]" />}
+                  leftIcon={<Lock className="w-4 h-4 text-[#7F93B0]" />}
                 />
               </div>
             )}
@@ -497,18 +490,18 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
           </form>
         )}
 
-        <div className="flex items-center justify-between pt-3 border-t border-[rgba(139,92,246,0.22)] text-xs">
+        <div className="flex items-center justify-between pt-3 border-t border-[rgba(8,199,214,0.22)] text-xs">
           <button
             type="button"
             onClick={onGoLogin}
-            className="font-bold text-[#22D3EE] hover:underline cursor-pointer"
+            className="font-bold text-[#08C7D6] hover:underline cursor-pointer"
           >
             Back to Sign In
           </button>
           <button
             type="button"
             onClick={onGoRegister}
-            className="font-bold text-[#A5B4CC] hover:text-[#F8FAFC] hover:underline cursor-pointer"
+            className="font-bold text-[#B8C6D9] hover:text-[#FFFFFF] hover:underline cursor-pointer"
           >
             Create Account
           </button>
@@ -646,32 +639,34 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="text-center space-y-3 pt-1 sm:pt-2"
         >
-          <p className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.26em] text-cyan-300/90">
-            <Orbit className="w-3.5 h-3.5 text-cyan-400" />
-            <span>ELYA AI Companion Universe</span>
-            <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+          <div className="flex justify-center pb-1">
+            <BrandLogo variant="stacked-white" size={88} priority />
+          </div>
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#08C7D6]">
+            <Orbit className="w-3.5 h-3.5 text-[#08C7D6]" />
+            <span>ELYA AI Companion Gallery</span>
           </p>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight uppercase cosmic-text-gradient drop-shadow-[0_0_28px_rgba(34,211,238,0.28)]">
-            CHOOSE YOUR COSMIC COMPANION
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#FFFFFF]">
+            Choose Your Companion
           </h1>
 
-          <p className="text-sm sm:text-base text-[#A5B4CC] max-w-2xl mx-auto leading-relaxed">
-            Across an infinite universe, find the companion that understands you.
+          <p className="text-sm sm:text-base text-[#B8C6D9] max-w-2xl mx-auto leading-relaxed">
+            Create your account, get an 8-character Access ID, and pair one of 24 AI companion characters.
           </p>
         </motion.section>
 
         {/* TOP WORKSPACE: ACCOUNT REGISTRATION (LEFT) + LARGE 3D INTERACTIVE COMPANION STAGE (RIGHT) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left: Account Form */}
-          <CosmicCard glow="violet" className="lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between space-y-5">
+          <CosmicCard className="lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="space-y-1">
-                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#F8FAFC]">
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#FFFFFF]">
                   Create Your Account
                 </h2>
-                <p className="text-xs sm:text-sm text-[#A5B4CC] leading-relaxed">
-                  Register with your 8-character Access ID and pair your personal cosmic companion.
+                <p className="text-xs sm:text-sm text-[#B8C6D9] leading-relaxed">
+                  Register with your 8-character Access ID and pair your personal companion.
                 </p>
               </div>
 
@@ -696,7 +691,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
               <form id="register-account-form" onSubmit={handleSubmit} className="space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="reg-name" className="text-xs font-bold text-[#F8FAFC]">
+                    <label htmlFor="reg-name" className="text-xs font-bold text-[#FFFFFF]">
                       Name
                     </label>
                     <CosmicInput
@@ -706,12 +701,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                       onChange={e => setName(e.target.value)}
                       placeholder="Your name"
                       required
-                      leftIcon={<UserIcon className="w-4 h-4 text-[#718096]" />}
+                      leftIcon={<UserIcon className="w-4 h-4 text-[#7F93B0]" />}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="reg-email" className="text-xs font-bold text-[#F8FAFC]">
+                    <label htmlFor="reg-email" className="text-xs font-bold text-[#FFFFFF]">
                       Email
                     </label>
                     <CosmicInput
@@ -721,14 +716,14 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                       onChange={e => setEmail(e.target.value)}
                       placeholder="you@domain.com"
                       required
-                      leftIcon={<Mail className="w-4 h-4 text-[#718096]" />}
+                      leftIcon={<Mail className="w-4 h-4 text-[#7F93B0]" />}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="reg-password" className="text-xs font-bold text-[#F8FAFC]">
-                    Password <span className="font-normal text-[#A5B4CC]">(6+ characters)</span>
+                  <label htmlFor="reg-password" className="text-xs font-bold text-[#FFFFFF]">
+                    Password <span className="font-normal text-[#B8C6D9]">(6+ characters)</span>
                   </label>
                   <CosmicInput
                     id="reg-password"
@@ -738,13 +733,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                     placeholder="Choose a password"
                     minLength={6}
                     required
-                    leftIcon={<Lock className="w-4 h-4 text-[#718096]" />}
+                    leftIcon={<Lock className="w-4 h-4 text-[#7F93B0]" />}
                     rightSlot={
                       <button
                         type="button"
                         onClick={() => setShowPassword(prev => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="p-1 text-[#A5B4CC] hover:text-white cursor-pointer"
+                        className="p-1 text-[#B8C6D9] hover:text-white cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -753,13 +748,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                 </div>
 
                 {/* Preserved 8 Different Characters Access ID */}
-                <div className="p-4 rounded-2xl bg-[#090C20]/90 border border-[rgba(139,92,246,0.28)] space-y-2.5">
+                <div className="p-4 rounded-2xl bg-[#0A1233]/90 border border-[rgba(8,199,214,0.28)] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="reg-access-id"
-                      className="text-xs font-extrabold text-[#F8FAFC] flex items-center gap-1.5"
+                      className="text-xs font-extrabold text-[#FFFFFF] flex items-center gap-1.5"
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-[#22D3EE]" />
+                      <KeyRound className="w-3.5 h-3.5 text-[#08C7D6]" />
                       <span>8-Character Access ID</span>
                     </label>
 
@@ -767,20 +762,20 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                       <button
                         type="button"
                         onClick={handleRegenerateId}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.3)] text-[11px] font-bold text-[#F8FAFC] cursor-pointer transition-colors"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#101B3D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-[11px] font-bold text-[#FFFFFF] cursor-pointer transition-colors"
                       >
-                        <Dices className="w-3.5 h-3.5 text-[#22D3EE]" />
+                        <Dices className="w-3.5 h-3.5 text-[#08C7D6]" />
                         <span>New ID</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleCopyId}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#17142D] hover:bg-[#231E46] border border-[rgba(139,92,246,0.3)] text-[11px] font-bold text-[#F8FAFC] cursor-pointer transition-colors"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#101B3D] hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-[11px] font-bold text-[#FFFFFF] cursor-pointer transition-colors"
                       >
                         {copiedId ? (
                           <Check className="w-3.5 h-3.5 text-emerald-400" />
                         ) : (
-                          <Copy className="w-3.5 h-3.5 text-[#8B5CF6]" />
+                          <Copy className="w-3.5 h-3.5 text-[#08C7D6]" />
                         )}
                         <span>{copiedId ? 'Copied' : 'Copy'}</span>
                       </button>
@@ -795,7 +790,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                     onChange={e =>
                       setAccessId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))
                     }
-                    className="w-full bg-[#0B1026] border border-[rgba(139,92,246,0.28)] focus:border-[#22D3EE] rounded-xl px-3.5 py-2 font-mono text-sm font-black tracking-[0.28em] text-center text-[#F8FAFC] focus:outline-none"
+                    className="w-full bg-[#0A1233] border border-[rgba(8,199,214,0.28)] focus:border-[#08C7D6] rounded-xl px-3.5 py-2 font-mono text-sm font-black tracking-[0.28em] text-center text-[#FFFFFF] focus:outline-none"
                   />
 
                   <div className="grid grid-cols-8 gap-1.5" aria-hidden="true">
@@ -810,8 +805,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                             hasDuplicate
                               ? 'bg-rose-950/70 border-rose-400 text-rose-200'
                               : ch
-                                ? 'bg-[#121638] border-[#22D3EE]/60 text-[#22D3EE]'
-                                : 'bg-[#0B0C22]/60 border-[rgba(139,92,246,0.18)] text-[#718096]'
+                                ? 'bg-[#121638] border-[#08C7D6]/60 text-[#08C7D6]'
+                                : 'bg-[#0B0C22]/60 border-[rgba(8,199,214,0.18)] text-[#7F93B0]'
                           }`}
                         >
                           {ch || '•'}
@@ -820,11 +815,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-[#A5B4CC]">
+                  <div className="flex items-center justify-between text-[11px] text-[#B8C6D9]">
                     <span className="flex items-center gap-1">
                       <ShieldCheck
                         className={`w-3.5 h-3.5 ${
-                          accessCheck.isValid ? 'text-emerald-400' : 'text-[#718096]'
+                          accessCheck.isValid ? 'text-emerald-400' : 'text-[#7F93B0]'
                         }`}
                       />
                       <span>
@@ -835,12 +830,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                             : 'All 8 characters must be different'}
                       </span>
                     </span>
-                    <span className="text-[#A5B4CC]">Saved for sign-in</span>
+                    <span className="text-[#B8C6D9]">Saved for sign-in</span>
                   </div>
                 </div>
 
                 {/* Selected Companion Summary Strip */}
-                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#111530]/90 border border-[rgba(139,92,246,0.28)]">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#0A1233]/90 border border-[rgba(8,199,214,0.28)]">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={selectedCompanion.image}
@@ -849,17 +844,17 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                       referrerPolicy="no-referrer"
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-[#F8FAFC] truncate">
+                      <p className="text-xs font-extrabold text-[#FFFFFF] truncate">
                         Companion: {selectedCompanion.name}
                       </p>
-                      <p className="text-[11px] text-[#A5B4CC] truncate">
+                      <p className="text-[11px] text-[#B8C6D9] truncate">
                         {selectedCompanion.category} · {selectedCompanion.starTag}
                       </p>
                     </div>
                   </div>
                   <a
                     href="#companion-gallery"
-                    className="text-xs font-bold text-[#22D3EE] hover:text-cyan-300 whitespace-nowrap shrink-0"
+                    className="text-xs font-bold text-[#08C7D6] hover:text-cyan-300 whitespace-nowrap shrink-0"
                   >
                     Browse 24
                   </a>
@@ -884,12 +879,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
               </form>
             </div>
 
-            <p className="text-center text-xs text-[#A5B4CC] pt-1">
+            <p className="text-center text-xs text-[#B8C6D9] pt-1">
               Already have an account?{' '}
               <button
                 type="button"
                 onClick={onGoLogin}
-                className="font-extrabold text-[#22D3EE] hover:underline cursor-pointer"
+                className="font-extrabold text-[#08C7D6] hover:underline cursor-pointer"
               >
                 Sign in here
               </button>
@@ -904,10 +899,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
             />
 
             <div className="relative flex items-center justify-between gap-3">
-              <div className="text-xs text-[#A5B4CC] flex items-center gap-2">
-                <CosmicIcon icon={selectedCompanion.cosmicIcon} className="w-4 h-4 text-[#22D3EE]" />
-                <span className="font-bold text-[#22D3EE]">{selectedCompanion.starTag}</span>
-                <span aria-hidden="true" className="text-[#718096]">·</span>
+              <div className="text-xs text-[#B8C6D9] flex items-center gap-2">
+                <CosmicIcon icon={selectedCompanion.cosmicIcon} className="w-4 h-4 text-[#08C7D6]" />
+                <span className="font-bold text-[#08C7D6]">{selectedCompanion.starTag}</span>
+                <span aria-hidden="true" className="text-[#7F93B0]">·</span>
                 <span>{selectedCompanion.category}</span>
               </div>
 
@@ -916,7 +911,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   type="button"
                   onClick={() => handleStepCompanion(-1)}
                   aria-label="Previous companion"
-                  className="p-2 rounded-xl bg-[#111530]/90 hover:bg-[#1E1A42] border border-[rgba(139,92,246,0.3)] text-[#A5B4CC] hover:text-white transition-colors cursor-pointer"
+                  className="p-2 rounded-xl bg-[#0A1233]/90 hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-[#B8C6D9] hover:text-white transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -924,7 +919,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   type="button"
                   onClick={() => handleStepCompanion(1)}
                   aria-label="Next companion"
-                  className="p-2 rounded-xl bg-[#111530]/90 hover:bg-[#1E1A42] border border-[rgba(139,92,246,0.3)] text-[#A5B4CC] hover:text-white transition-colors cursor-pointer"
+                  className="p-2 rounded-xl bg-[#0A1233]/90 hover:bg-[#17264D] border border-[rgba(8,199,214,0.3)] text-[#B8C6D9] hover:text-white transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -968,7 +963,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                       src={selectedCompanion.image}
                       alt={`${selectedCompanion.name} cosmic AI companion`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain drop-shadow-[0_22px_38px_rgba(34,211,238,0.32)] select-none"
+                      className="w-full h-full object-contain drop-shadow-[0_22px_38px_rgba(8,199,214,0.32)] select-none"
                       draggable={false}
                     />
                   </motion.div>
@@ -980,17 +975,17 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   className="pointer-events-none relative -mt-6 w-52 sm:w-60 h-14 flex items-center justify-center"
                   style={{ transform: 'perspective(540px) rotateX(68deg)' }}
                 >
-                  <div className="cosmic-holo-pulse absolute inset-0 rounded-full border-2 border-[#22D3EE]/55 bg-gradient-to-r from-[#22D3EE]/15 via-[#8B5CF6]/20 to-[#D946EF]/15 shadow-[0_0_32px_rgba(34,211,238,0.45),inset_0_0_22px_rgba(139,92,246,0.4)]" />
-                  <div className="cosmic-holo-spin absolute inset-2 rounded-full border border-dashed border-violet-300/65" />
-                  <div className="cosmic-holo-spin absolute inset-6 rounded-full border-2 border-t-[#22D3EE] border-r-transparent border-b-[#D946EF] border-l-transparent" />
+                  <div className="cosmic-holo-pulse absolute inset-0 rounded-full border-2 border-[#08C7D6]/55 bg-gradient-to-r from-[#08C7D6]/15 via-[#08C7D6]/20 to-[#0696C8]/15 shadow-[0_0_32px_rgba(8,199,214,0.45),inset_0_0_22px_rgba(8,199,214,0.4)]" />
+                  <div className="cosmic-holo-spin absolute inset-2 rounded-full border border-dashed border-cyan-300/65" />
+                  <div className="cosmic-holo-spin absolute inset-6 rounded-full border-2 border-t-[#08C7D6] border-r-transparent border-b-[#0696C8] border-l-transparent" />
                 </div>
               </div>
 
               <div className="space-y-1.5 max-w-md pt-1">
-                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#F8FAFC]">
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#FFFFFF]">
                   {selectedCompanion.name}
                 </h2>
-                <p className="text-sm text-[#A5B4CC] leading-relaxed">
+                <p className="text-sm text-[#B8C6D9] leading-relaxed">
                   {selectedCompanion.description}
                 </p>
               </div>
@@ -1003,15 +998,15 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.18 }}
-                  className="w-full max-w-lg rounded-2xl bg-[#0D1026]/90 border border-[#22D3EE]/35 px-5 py-4 shadow-[0_8px_32px_rgba(34,211,238,0.16)]"
+                  className="w-full max-w-lg rounded-2xl bg-[#0A1233]/90 border border-[#08C7D6]/35 px-5 py-4 shadow-[0_8px_32px_rgba(8,199,214,0.16)]"
                 >
                   <div className="flex items-start gap-3 text-left">
-                    <MessageSquareHeart className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
+                    <MessageSquareHeart className="w-4 h-4 text-[#08C7D6] shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-[#22D3EE]">
+                      <p className="text-xs font-semibold text-[#08C7D6]">
                         {selectedCompanion.name} transmits
                       </p>
-                      <p className="text-sm sm:text-base font-bold text-[#F8FAFC] leading-snug">
+                      <p className="text-sm sm:text-base font-bold text-[#FFFFFF] leading-snug">
                         &ldquo;{selectedCompanion.welcomeMessage}&rdquo;
                       </p>
                     </div>
@@ -1020,9 +1015,9 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
               </AnimatePresence>
             </div>
 
-            <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs text-[#A5B4CC] border-t border-[rgba(139,92,246,0.2)] pt-4">
+            <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs text-[#B8C6D9] border-t border-[rgba(8,199,214,0.2)] pt-4">
               <span>24 cosmic companions across 4 constellations</span>
-              <span className="tabular-nums text-[#22D3EE] font-semibold">
+              <span className="tabular-nums text-[#08C7D6] font-semibold">
                 {COMPANION_CHARACTERS.findIndex(c => c.id === selectedCompanion.id) + 1} / {COMPANION_CHARACTERS.length}
               </span>
             </div>
@@ -1033,10 +1028,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
         <CosmicCard id="companion-gallery" className="p-5 sm:p-7 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#F8FAFC]">
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#FFFFFF]">
                 Choose Your Companion Character
               </h2>
-              <p className="text-sm text-[#A5B4CC] max-w-2xl">
+              <p className="text-sm text-[#B8C6D9] max-w-2xl">
                 Select any of the 24 cosmic avatars below to preview their aura, greeting, and personality.
               </p>
             </div>
@@ -1062,18 +1057,18 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   aria-pressed={isSelected}
-                  className={`group relative h-full flex flex-col items-center text-center rounded-2xl p-4 border backdrop-blur-lg transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                  className={`group relative h-full flex flex-col items-center text-center rounded-2xl p-4 border backdrop-blur-lg transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08C7D6] ${
                     isSelected
-                      ? 'bg-[#1D1845]/95 border-[#22D3EE] ring-2 ring-[#8B5CF6]/80 shadow-[0_0_28px_rgba(34,211,238,0.35),0_0_18px_rgba(139,92,246,0.45)]'
-                      : 'bg-[#17142D]/75 hover:bg-[#201B42]/90 border-[rgba(139,92,246,0.24)] hover:border-cyan-400/60 hover:shadow-[0_12px_28px_rgba(59,130,246,0.18)]'
+                      ? 'bg-[#101B3D]/95 border-[#08C7D6] ring-2 ring-[#08C7D6]/80 shadow-[0_0_28px_rgba(8,199,214,0.35),0_0_18px_rgba(8,199,214,0.45)]'
+                      : 'bg-[#101B3D]/75 hover:bg-[#17264D]/90 border-[rgba(8,199,214,0.24)] hover:border-cyan-400/60 hover:shadow-[0_12px_28px_rgba(8,199,214,0.18)]'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between mb-1.5">
                     <span
                       className={`inline-flex items-center justify-center w-6 h-6 rounded-lg border transition-colors ${
                         isSelected
-                          ? 'bg-[#22D3EE]/20 border-[#22D3EE]/60 text-[#22D3EE]'
-                          : 'bg-[#0B1026]/80 border-[rgba(139,92,246,0.26)] text-[#8B5CF6] group-hover:text-[#22D3EE] group-hover:border-cyan-400/40'
+                          ? 'bg-[#08C7D6]/20 border-[#08C7D6]/60 text-[#08C7D6]'
+                          : 'bg-[#0A1233]/80 border-[rgba(8,199,214,0.26)] text-[#08C7D6] group-hover:text-[#08C7D6] group-hover:border-cyan-400/40'
                       }`}
                       title={char.starTag}
                     >
@@ -1086,7 +1081,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{ duration: 0.16 }}
                         aria-label="Selected"
-                        className="w-6 h-6 rounded-full bg-gradient-to-br from-[#22D3EE] to-[#8B5CF6] text-white flex items-center justify-center shadow-[0_0_14px_rgba(34,211,238,0.65)]"
+                        className="w-6 h-6 rounded-full bg-gradient-to-br from-[#08C7D6] to-[#0696C8] text-[#02023E] flex items-center justify-center shadow-[0_0_14px_rgba(8,199,214,0.65)]"
                       >
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       </motion.span>
@@ -1099,7 +1094,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                     {isSelected && (
                       <div
                         aria-hidden="true"
-                        className="cosmic-holo-spin absolute inset-0 rounded-full border-2 border-dashed border-[#22D3EE]/75 shadow-[0_0_18px_rgba(34,211,238,0.45)]"
+                        className="cosmic-holo-spin absolute inset-0 rounded-full border-2 border-dashed border-[#08C7D6]/75 shadow-[0_0_18px_rgba(8,199,214,0.45)]"
                       />
                     )}
                     <div
@@ -1119,10 +1114,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
                   </div>
 
                   <div className="w-full space-y-1 flex-1 flex flex-col justify-start">
-                    <p className="text-sm font-extrabold text-[#F8FAFC] truncate">
+                    <p className="text-sm font-extrabold text-[#FFFFFF] truncate">
                       {char.name}
                     </p>
-                    <p className="text-[11px] text-[#A5B4CC] leading-snug line-clamp-2">
+                    <p className="text-[11px] text-[#B8C6D9] leading-snug line-clamp-2">
                       {char.description}
                     </p>
                   </div>
